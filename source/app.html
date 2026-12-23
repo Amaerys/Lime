@@ -464,6 +464,13 @@ body{font-size:1.0625rem}
 .brand,.chip,.nav a,.btn,.seg button,.dtile b,.dtile .num,.arch .yr,.h-pix,h1.title,h2.sec,.dlg h2,.stat b,.timer{-webkit-font-smoothing:none;-moz-osx-font-smoothing:auto;font-smooth:never}
 .chip,.nav a,.btn,.btn.small,.seg button,.dtile b,.dtile .num,.arch .yr,.out .stopbtn,.h-pix[style*="font-size"]{font-size:8px!important;font-size:round(nearest,.5rem,8px)!important;letter-spacing:.5px}
 @media (min-width:900px){.nav a{font-size:8px;font-size:round(nearest,.5rem,8px)}}
+/* the 8px grid only matters on low-density screens. Phones draw 2.6 to 3.5 real pixels per CSS pixel, so labels there use a readable size,
+   and on every screen a larger text size (Me) now enlarges the buttons too (round() kept them at 8px). */
+@media (min-resolution:2dppx){.chip,.btn,.btn.small,.seg button,.dtile b,.dtile .num,.arch .yr,.out .stopbtn,.secnav button,.h-pix[style*="font-size"]{font-size:.625rem!important;letter-spacing:0}.nav a{font-size:.5625rem!important;letter-spacing:0}.calx .lit{font-size:.625rem}.btn.small{padding:8px 9px}}
+@media (max-width:420px){.ex .bar2{gap:6px;padding:8px}.ex .bar2 .btn{padding:8px 6px}}
+.onlyhere a{display:inline-block;padding:10px 4px}
+html[data-text] :is(.chip,.btn,.btn.small,.seg button,.dtile b,.dtile .num,.arch .yr,.out .stopbtn,.secnav button,.h-pix[style*="font-size"]){font-size:.625rem!important;letter-spacing:0}
+html[data-text] .nav a{font-size:.5rem!important;letter-spacing:0}
 .btn{line-height:1.6}
 .h-pix,h2.sec,.dlg h2,.stat b,.timer,h1.title{font-size:16px;font-size:round(down,1rem,8px);line-height:1.6}
 @media (min-width:640px){h1.title{font-size:24px;font-size:round(down,1.5rem,8px);line-height:1.5}}
@@ -689,7 +696,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.0.1'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.1.0'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
@@ -945,9 +952,41 @@ function persistLocal(){
   Local.fail = !ok; showBanners();
   return ok;
 }
-function save(){ S.updatedAt = Date.now(); stampLocal(); tally(S, DEV); Local.inSave = true; try { persistLocal(); } finally { Local.inSave = false; } queueSync(); }
+function save(){ S.updatedAt = Date.now(); stampLocal(); tally(S, DEV); Local.inSave = true; try { persistLocal(); } finally { Local.inSave = false; } queueSync(); askPersist(); }
 /* a backup to copy out: everything except this device's id */
 function backupText(){ var c = JSON.parse(JSON.stringify(S)); delete c.devId; return JSON.stringify(c); }
+/* the same as a file, with the unfinished code as well */
+function saveBackupFile(){
+  var name = 'lime-backup-' + keyOf() + '.json', st = JSON.parse(backupText());
+  var text = JSON.stringify({app:'lime', kind:'backup', version:APP.version, savedAt:new Date().toISOString(), state:st, drafts:readDrafts()});
+  try {
+    var url = URL.createObjectURL(new Blob([text], {type:'application/json'})), a = h('a', {href:url, download:name, hidden:true});
+    document.body.append(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+    LS.set('lime.backupAt', String(Date.now())); toast('Saved ' + name + ' to your downloads.', 'BACKUP', 'ok'); if (route.name === 'me') rerender();
+  } catch(e){ copyText(text); }
+}
+/* read a backup: the file above, the COPY PROGRESS text, or a state.json from Drive. Progress is added, never replaced. True when it was read. */
+async function readBackup(text){
+  var o = null; try { o = JSON.parse(text); } catch(e){}
+  var dr = isObj(o) && isObj(o.drafts) && isObj(o.state) ? o.drafts : null;
+  if (isObj(o) && isObj(o.state) && !o.days && !o.done) o = o.state;   /* a file or a Drive state.json wraps the progress */
+  if (!isObj(o) || !(isObj(o.days) || isObj(o.done))){ toast('That is not a Lime backup.', 'BACKUP', 'bad'); return false; }
+  /* a manual merge is data to add, whatever reset epochs say; a backup older than the last reset is a restore, so ask */
+  if (numOf(o.epoch) < (S.epoch || 0) && hasData(o)){
+    var yes = await ask({title:'Restore old backup?', text:'Restore your backup from before the ' + fmtDate(keyOf(new Date(S.epoch))) + ' reset? Its progress is added to what this device has now.', ok:'Restore it'});
+    if (!yes) return false;
+  }
+  try {
+    if (dr) Object.keys(dr).forEach(function(k){ if (drafts[k] === undefined && typeof dr[k] === 'string') setDraft(k, dr[k]); });
+    flushDrafts(); await addBackup(o, 'that backup'); return true;
+  } catch(e){ toast('That backup could not be merged (' + e.message + '). Nothing on this device changed.', 'BACKUP', 'bad'); return false; }
+}
+/* ask the browser once to keep Lime's data when space runs low (no question on Chrome and Edge) */
+var persistAsked = false;
+function askPersist(){
+  if (persistAsked || !hasData(S)) return; persistAsked = true;
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){}); } catch(e){}
+}
 /* what a merge added, in words ("24 solved items, 18 cards"); '' when nothing changed */
 function mergeSummary(a, b){
   function changed(f){ return Object.keys(b[f] || {}).filter(function(k){ return !same((a[f] || {})[k], b[f][k]); }); }
@@ -1270,9 +1309,8 @@ function reviewPlan(list){
   if (overdue > max / 2){ reason = 'backlog'; newLeft = 0; }
   else if (gap >= 3 && (waiting > 0 || shown > 0)){ reason = 'away'; newLeft = 0; }
   var nw = Math.min(newLeft, unseen);
-  if (reason === 'backlog') note = 'No new cards today: ' + overdue + ' reviews are overdue, so today is for catching up.';
-  else if (reason === 'away') note = 'No new cards today: you were away ' + gap + ' days, so today is for reviews.';
-  if (reason && cap < max) note += ' After ' + gap + ' days away, today is capped at ' + cap + ' reviews.';
+  if (reason === 'backlog') note = gap >= 3 ? 'No new cards today, only reviews.' : 'No new cards today: ' + overdue + ' reviews are waiting, so today is for those.';
+  else if (reason === 'away') note = 'No new cards today, only reviews.';
   if (!reason && waiting > due) reason = 'cap';
   if (waiting > due) note +=(note ? ' ' : '') + (waiting - due) + ' more wait for the next days; today is capped at ' + cap + ' so the pile stays manageable.';
   if (!reason && unseen && perDay && newLeft === 0){ reason = 'limit'; note = 'Today\'s ' + perDay + ' new cards are done.'; }
@@ -1446,7 +1484,6 @@ function nitGapNumbers(){
   try {
     if (typeof reviewPlan !== 'function') return '';
     var p = reviewPlan(), s = '';
-    if (p.away >= 2) s = 'You were away ' + p.away + ' days. ';
     s += p.due ? 'Today: ' + p.due + ' review' + (p.due === 1 ? '' : 's') + (p.newToday ? ' and ' + p.newToday + ' new card' + (p.newToday === 1 ? '' : 's') : '') + '.' : (p.newToday ? 'Today: no reviews waiting, ' + p.newToday + ' new card' + (p.newToday === 1 ? '' : 's') + '.' : 'Today: no reviews waiting.');
     if (p.note) s += ' ' + p.note;
     return s.trim();
@@ -1454,11 +1491,23 @@ function nitGapNumbers(){
 }
 /* nitLine(kind, L): a line for this moment. 'right' prefers the lesson's own nit_right lines (L, or the open lesson);
    'welcome' becomes a first-visit welcome when nothing has been done yet; 'gap' adds today's real numbers. */
-function nitLine(kind, L){
+/* does a lesson's praise line talk about something this code really uses? Its first `code` word must be there (strings and comments do not count).
+   Lines with no `code` word belong to that lesson's city jobs. */
+function nitFits(line, code, job){
+  var m = /`([^`]+)`/.exec(line); if (!m) return !!job;
+  var src = String(code || '').replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""').replace(/#.*$/gm, ''), t = m[1];
+  if (/commas/.test(line)) return /print\([^()]*,/.test(src);
+  if (/^[A-Za-z_.]+\(/.test(t)) return src.indexOf(t.slice(0, t.indexOf('(') + 1)) >= 0;
+  if (/^[A-Za-z_]+$/.test(t)) return new RegExp('\\b' + t + '\\b').test(src);
+  if (t === '/') return /[^\/]\/[^\/]/.test(src);
+  if (t === '=') return (src.match(/^\s*(\w+)\s*=[^=]/gm) || []).map(function(x){ return x.replace(/\s|=.*$/g, ''); }).some(function(x, i, a){ return a.indexOf(x) !== i; });
+  return !/["'\w]/.test(t) && src.indexOf(t) >= 0;
+}
+function nitLine(kind, L, code, job){
   if (kind === 'welcome' && nitFirstVisit()) kind = 'first';
   if (kind === 'right'){
     L = L || nitLesson();
-    var own = L ? (cityOf(L).nit_right || []) : [];
+    var own = L ? (cityOf(L).nit_right || []).filter(function(x){ return nitFits(x, code, job); }) : [];
     if (own.length && Math.random() < 0.7) return pick(own);
   }
   var line = pick(NIT_LINES[kind] || NIT_LINES.right);
@@ -1513,6 +1562,8 @@ var SPECIAL_TEXT = {
   noDefine:'The checker looks for a name your code used to define. Names are exact, capitals included. Keep the name the task gives and assign it a value.',
   loop:'Lime stopped a loop that kept running. A `while` condition never became false: something inside the loop must change it.'
 };
+var CASE_NAMES = {'true':'True', 'false':'False', none:'None'};
+'print len range int float str list dict set tuple sum max min sorted round type abs input enumerate zip open reversed divmod bool'.split(' ').forEach(function(x){ CASE_NAMES[x] = x; });
 function errLevel(){
   var L = nitLesson(); if (L) return L.n || 99;
   var top = 0; LESSONS.forEach(function(x){ if (S.read && S.read[x.id] && (x.n || 0) > top) top = x.n || 0; });
@@ -1554,6 +1605,8 @@ function explainBox(err, extra){
   else if (/NoneType/.test(err) && name === 'TypeError') key = /print\s*\(/.test(src) || !src ? 'printNone' : 'none';
   else if (name === 'SyntaxError' && /print\s*\(/.test(src) && !/["']/.test(src) && /print\s*\(\s*[A-Za-z_]\w*(\s*[,!?.]|\s+[A-Za-z_])/.test(src)) key = 'quotes';
   if (key === 'printNone' && src && !/print\s*\(/.test(src)) key = 'none';
+  var nm = /name '(\w+)' is not defined/.exec(err), right = nm && CASE_NAMES[nm[1].toLowerCase()];
+  if (right && right !== nm[1]) return h('div', {class:'explain'}, h('b', null, 'NIT EXPLAINS ', h('code', null, 'NameError')), fmt('Capitals count in Python: `' + nm[1] + '` and `' + right + '` are two different names, and only `' + right + '` exists. Phone keyboards like to add the capital for you.' + (extra.eline ? ' Look at line ' + extra.eline + '.' : '')));
   var text = key ? SPECIAL_TEXT[key] : (basic && ERRS_BASIC[name]) || ERRS[name] || 'Read the last line of the error: it names what went wrong, and the line number shows where.';
   var lm = /\(line (\d+)\)/.exec(err), line = extra.eline || (lm ? lm[1] : '');
   return h('div', {class:'explain'}, h('b', null, 'NIT EXPLAINS ', name ? h('code', null, name) : 'THE ERROR'), fmt(text + (line ? ' Start at line ' + line + '.' : '')));
@@ -1817,7 +1870,7 @@ function pyFail(out, exp, retry){
 /* run with a live "Running... N s" line and a STOP button; returns the result, or null if Python did not load */
 async function pyExec(code, tests, o){
   var out = o.out, exp = o.exp, hd = {}, label = (o.label || 'Running') + '...';
-  if (Py.state !== 'ready') setOut(out, 'Starting Python. The first run downloads the engine...', exp);
+  if (Py.state !== 'ready') setOut(out, 'Starting Python...', exp);
   try { await Py.load(); } catch(e){ pyFail(out, exp, o.retry); return null; }
   var txt = h('span', {class:'dim'}, label);
   var stop = Py.mode === 'worker' ? h('button', {class:'btn small ghost stopbtn', type:'button', 'aria-label':'Stop the program', onclick:function(){ if (hd.stop) hd.stop(); else hd.cancelled = true; }}, 'STOP') : null;
@@ -2219,7 +2272,7 @@ document.addEventListener('pointerdown', function(){ EdPtr.down = true; EdPtr.la
 /* the shared key row (one overlay for all editors) */
 var EdKeys = (function(){
   var A = ['Tab', ':', '(', ')', '"', '=', '[', ']', ',', '.'];
-  var B = ['Left', 'Right', 'Untab', '!', "'", '{', '}', '#', '_', '+', '-', '*', '/', '%', '<', '>'];
+  var B = ['Left', 'Right', 'Untab', '_', '+', '-', '*', '/', '{', '}', '<', '>', "'", '%', '#', '!'];
   var LABEL = {Tab:'⇥', Untab:'⇤', Left:'←', Right:'→'}, ARIA = {Tab:'Indent', Untab:'Remove indent', Left:'Move cursor left', Right:'Move cursor right'};
   var row = null, more = null, cur = null;
   function btn(k){
@@ -2632,7 +2685,7 @@ function exercise(ex, opts){
     var first = !rec;
     rec = r2 || rec || {n:attempts};
     status.textContent = 'SOLVED'; status.classList.add('live');
-    var lc = L ? cityOf(L).nit_right : null;
+    var lc = L ? (cityOf(L).nit_right || []).filter(function(x){ return nitFits(x, ed.value, /:job:/.test(key)); }) : null;
     var line = lc && lc.length ? pick(lc) : nitLine(attempts === 1 && !hinted && level === 0 ? 'rightFirst' : attempts > 3 ? 'tries' : 'right');
     winBox.hidden = false;
     fill(winBox, h('b', null, 'SOLVED'), h('span', {class:'how'}, howLine(attempts, level, hinted) + (first ? '' : ' (Solved before.)')), nitBox(line));
@@ -2893,7 +2946,7 @@ function parsons(L, pz){
     else r.results.forEach(function(x){ res.append(h('li', {class:x.ok ? 'ok' : 'no'}, h('span', {class:'m'}, x.ok ? 'OK' : 'NO'), h('span', null, x.label, !x.ok && (x.hint || x.detail) ? h('span', {class:'why'}, [x.hint, x.detail].filter(Boolean).join(' ')) : null))); });
     if (all){
       Snd.right(); status.textContent = 'SOLVED'; status.classList.add('live');
-      res.append(h('li', null, nitBox(nitLine('right'))));
+      res.append(h('li', null, nitBox(nitLine('right', L, ans.map(function(a){ return a.t; }).join('\n'), true))));
       var order = ans.map(function(a){ return a.t; });
       if (!S.done[key]){ S.done[key] = {t:Date.now(), n:tries, order:order}; award(10, 'jobs'); afterProgress(L); }
       else { S.done[key].order = order; save(); }
@@ -3813,6 +3866,21 @@ function redoView(){
 }
 function daysAgo(ms){ var n = Math.max(0, dayNum() - dayOfMs(ms || Date.now())); return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; }
 
+/* one line about today's shift, from Opus; '' when the day is free or the rota is not loaded */
+function shiftLine(){
+  var ld = dayLoad(keyOf()), sh = shiftOn(keyOf());
+  if (ld.kind === 'night') return 'Night shift tonight. Lime can wait.';
+  if (ld.kind === 'postnight') return 'You need oiling. Two cards at most, then sleep. That is an instruction.';
+  if (ld.kind === 'day') return 'Shift today' + (sh && sh.start && sh.end ? ', ' + sh.start + ' to ' + sh.end : '') + '. A few cards are plenty.';
+  return '';
+}
+/* real progress, no Drive, no Claude page sync, and no backup file in the last 30 days */
+function onlyHere(){
+  if (LS.get('lime.gconn') === '1' || Cloud.ref) return false;
+  if (Object.keys(S.done).length + Object.keys(S.pred).length < 5) return false;
+  var t = +LS.get('lime.backupAt') || 0;
+  return Date.now() - t > 30 * 86400000 && S.updatedAt > t;
+}
 function homeView(){
   var nl = nextLesson(), plan = reviewPlan(), due = plan.due, nw = plan.newToday, nCards = cardList().length, wrap = h('div', null);
   var d = S.days[keyOf()] || {}, gap = awayDays();
@@ -3840,6 +3908,8 @@ function homeView(){
     h('h1', {class:'title'}, 'TODAY ' + fmtDate(keyOf())),
     nitBox(fresh ? 'I am NIT, the Index of Names and Things. I file definitions and correct small mistakes, politely and often. Start with the story: two minutes, and one program to run.'
       : gap >= 3 ? nitLine('gap') : gap > 0 ? nitLine('welcome') : pick((NIT_LINES.welcome || []).filter(function(x){ return !/\bback\b/i.test(x); }).concat(['Good. Today is the first day on record. I have started a record.']))),
+    shiftLine() ? h('p', {class:'sub shiftline', style:'margin:8px 0 0'}, shiftLine()) : null,
+    onlyHere() ? h('p', {class:'sub onlyhere', style:'margin:8px 0 0'}, 'Your progress is on this device only. ', h('a', {href:'#me', onclick:function(){ setTimeout(function(){ var c = document.getElementById('keep-safe'); if (c) c.scrollIntoView(); }, 80); }}, 'Keep a copy')) : null,
     fresh ? h('p', {class:'sub', style:'margin:8px 0 0'}, 'How Lime works: each lesson goes Learn, Predict, Order, Practice, City jobs, Explain. At 60% the next lesson opens. Flashcards and blank-page re-dos bring old work back on a schedule, so it sticks.') : null,
     did ? h('div', {class:'sub'}, 'Today: ' + ((d.ex || 0) + (d.jobs || 0)) + ' exercises and jobs, ' + (d.pred || 0) + ' predictions, ' + (d.cards || 0) + ' card reviews.') : null,
     sh && sh.state !== 'off' ? h('div', {class:'sub sync-' + sh.state, style:'margin-top:6px'}, 'Google Drive: ' + sh.text) : null,
@@ -3859,7 +3929,7 @@ function homeView(){
     mission('on', 'Every open lesson is complete', trackRestored(lastT.id) ? lastT.district + ' is restored. Side quests, reviews and re-dos keep it sharp.' : 'Try the district exam, the side quests, or your reviews.', h('a', {class:'btn small', href:'#d-' + lastT.id}, 'DISTRICT'));
   }
   if (!nCards) mission('', 'No cards yet', 'A lesson\'s flashcards join your reviews when the lesson is 60% done.', null);
-  else mission((due + nw) ? '' : 'on', (due + nw) ? 'Review ' + due + ' due and ' + nw + ' new cards' : 'All cards reviewed', plan.note || ((due + nw) ? 'Short, spaced reviews beat long cramming.' : 'Come back tomorrow.'), (due + nw) ? h('a', {class:'btn small', href:'#cards'}, 'REVIEW') : null);
+  else mission((due + nw) ? '' : 'on', due && nw ? 'Review ' + due + ' due and ' + nw + ' new cards' : due ? 'Review ' + due + (due === 1 ? ' card' : ' cards') : nw ? 'Learn ' + nw + (nw === 1 ? ' new card' : ' new cards') : 'All cards reviewed', (gap >= 3 ? '' : plan.note) || ((due + nw) ? 'Short, spaced reviews beat long cramming.' : 'Come back tomorrow.'), (due + nw) ? h('a', {class:'btn small', href:'#cards'}, 'REVIEW') : null);
   var rd = redoPick(), rnx = rd ? 0 : redoNext();
   if (rd) mission('', (S.set.cityMode ? 'Odd job: ' : 'Re-do: ') + rd.ex.title, 'Last solved ' + daysAgo(rd.last) + '. Solve it again from a blank page.', h('a', {class:'btn small ghost', href:'#redo'}, 'RE-DO'));
   else if (rnx) mission('on', 'No re-dos due', 'The next one comes back on ' + fmtDay(dayOfMs(rnx)) + '.', null);
@@ -4144,9 +4214,10 @@ function storyView(tid, ending){
     h('p', null, 'This part of the story happens when the ' + TBY[tid].district + ' is restored: pass the district exam and finish the boss project.'),
     nitBox('Endings are earned in order, like everything else here. I have checked.'),
     h('a', {class:'btn', href:'#d-' + tid}, 'TO THE DISTRICT'));
+  var first = lessonsOf(tid)[0]; if (first && (!unlocked(first) || lp(first).started)) first = null;
   return h('div', null, h('a', {class:'crumb', href:'#d-' + tid}, '< ' + TBY[tid].district.toUpperCase()),
-    sceneView(tid, ending ? D.ending : D.opener, {key:ending ? 'ending' : 'opener', artKey:ending ? 'ending' : 'opener', pct:ending ? 1 : trackPct(tid), doneLabel:ending ? 'BACK TO THE MAP' : 'TO THE DISTRICT', onDone:function(){
-      S.seen[tid + (ending ? ':ending' : ':story')] = Date.now(); save(); location.hash = ending ? '#map' : '#d-' + tid;
+    sceneView(tid, ending ? D.ending : D.opener, {key:ending ? 'ending' : 'opener', artKey:ending ? 'ending' : 'opener', pct:ending ? 1 : trackPct(tid), doneLabel:ending ? 'BACK TO THE MAP' : first ? 'START LESSON 1' : 'TO THE DISTRICT', onDone:function(){
+      S.seen[tid + (ending ? ':ending' : ':story')] = Date.now(); save(); location.hash = ending ? '#map' : first ? '#lesson-' + first.id : '#d-' + tid;
     }, skip:ending ? null : function(){ S.seen[tid + ':story'] = Date.now(); save(); location.hash = '#d-' + tid; }}));
 }
 function archiveView(tid){
@@ -4616,29 +4687,24 @@ function meView(){
   var statusText = JSON.stringify(buildStatus(), null, 2);
   var cloud = Cloud.ref ? ({on:'Synced across your devices through this page.', cached:'Showing saved data. Waiting for the server.', connecting:'Connecting...', slow:'The server is slow to answer. Your progress is saved on this device.', error:'Cloud sync hit an error. Your progress is saved on this device.'}[Cloud.status] || '') : '';
   var gConn = gValid() || LS.get('lime.gconn') === '1';
-  wrap.append(h('div', {class:'card'}, h('h2', {class:'h-pix'}, 'CITRUS AND DRIVE'),
-    h('p', {class:'sub'}, 'Lime follows your hub contract: it writes status.json to its Drive folder (Citrus/Learning/Tech/Programming - Lime, or My Apps/hub/lime until Citrus moves it; Lime finds it by its tag, so a move never loses it) and backs up progress to state.json there, so Citrus can see what is due and plan study time. It reads your shifts from Opus (shifts.json) to fit study around them, and Citrus\'s plan.json for blocks planned for Lime.'),
-    gValid() || G.shiftsAt ? h('p', null, h('strong', null, 'Shifts: '), G.shiftsNote ? G.shiftsNote + '.' : Object.keys(G.shiftDays || {}).length ? 'From Opus, ' + Object.keys(G.shiftDays).length + ' days. Today: ' + (dayLoad(keyOf()).note || 'a free day') + '.' : 'Not read yet.') : null,
+  var kept = +LS.get('lime.backupAt') || 0;
+  wrap.append(h('div', {class:'card', id:'keep-safe'}, h('h2', {class:'h-pix'}, 'KEEP IT SAFE'),
+    h('p', {class:'sub'}, Local.fail ? 'This device is not saving progress right now (storage is full or blocked). Save a backup file before you close Lime.' : 'Connect Google Drive once: Lime then keeps your progress there and on your other devices, and reads your shifts from Opus.'),
     cloud ? h('p', null, h('strong', null, 'This page: '), cloud, Cloud.last ? ' Last: ' + fmtDateTime(Cloud.last) + '.' : '') : null,
     h('p', null, h('strong', null, 'Google Drive: '), G.unavailable ? 'Google sign-in cannot open in this view. It works in the installed Lime app.' : (gValid() ? 'Connected.' : gConn ? 'Tap Sync to sign in again (Google tokens last an hour).' : 'Not connected.'), G.last ? ' Last sync: ' + fmtDateTime(G.last) + '.' : ''),
+    gValid() || G.shiftsAt ? h('p', null, h('strong', null, 'Shifts: '), G.shiftsNote ? G.shiftsNote + '.' : Object.keys(G.shiftDays || {}).length ? 'From Opus, ' + Object.keys(G.shiftDays).length + ' days. Today: ' + (dayLoad(keyOf()).kind === 'unknown' ? 'rota not loaded' : dayLoad(keyOf()).note || 'a free day') + '.' : 'Not read yet.') : null,
     G.lastErr ? h('p', {style:'color:var(--bad)'}, G.lastErr) : null,
-    h('div', {class:'row'}, h('button', {class:'btn small', onclick:function(){ syncAll(true); }}, gConn ? 'SYNC NOW' : 'CONNECT GOOGLE'), h('button', {class:'btn small ghost', onclick:function(){ copyText(statusText); }}, 'COPY STATUS JSON')),
-    h('pre', {class:'json', tabindex:'0', 'aria-label':'Status file preview'}, statusText)));
-  var paste = h('textarea', {class:'paste', placeholder:'Paste a progress backup (or a state.json from Drive) here, then press Merge.', 'aria-label':'Paste a progress backup'});
-  wrap.append(h('div', {class:'card'}, h('h2', {class:'h-pix'}, 'BACKUP BY HAND'),
-    h('p', {class:'sub'}, Local.fail ? 'This device is not saving progress right now (storage is full or blocked). Copy your progress out before you close Lime.' : 'Progress is saved on this device automatically. You can also copy it out and merge it in elsewhere.'),
-    h('div', {class:'row'}, h('button', {class:'btn small ghost', onclick:function(){ copyText(backupText()); }}, 'COPY PROGRESS'),
-      h('button', {class:'btn small ghost', onclick:async function(){
-        var o = null; try { o = JSON.parse(paste.value); } catch(e){}
-        if (isObj(o) && isObj(o.state) && !o.days && !o.done) o = o.state;   /* a Drive state.json wraps the progress */
-        if (!isObj(o) || !(isObj(o.days) || isObj(o.done))){ toast('That is not a Lime backup. A backup is the text that COPY PROGRESS gives you, starting with `{`.', 'BACKUP', 'bad'); return; }
-        /* a manual merge is data to add, whatever reset epochs say; a backup older than the last reset is a restore, so ask */
-        if (numOf(o.epoch) < (S.epoch || 0) && hasData(o)){
-          var yes = await ask({title:'Restore old backup?', text:'Restore your backup from before the ' + fmtDate(keyOf(new Date(S.epoch))) + ' reset? Its progress is added to what this device has now.', ok:'Restore it'});
-          if (!yes) return;
-        }
-        try { if (await addBackup(o, 'that backup')) paste.value = ''; } catch(e){ toast('That backup could not be merged (' + e.message + '). Nothing on this device changed.', 'BACKUP', 'bad'); }
-      }}, 'MERGE')), paste,
+    h('div', {class:'row'}, h('button', {class:'btn small', onclick:function(){ syncAll(true); }}, gConn ? 'SYNC NOW' : 'CONNECT GOOGLE')),
+    toggle('Let Citrus plan Lime time', !!S.set.planTime, function(v){ S.set.planTime = v; save(); rerender(); }, 'Off: Citrus shows Lime but never books time for it. On: it suggests study blocks on days that have room.'),
+    h('details', {class:'sub'}, h('summary', null, 'What Citrus sees'), h('pre', {class:'json', tabindex:'0', 'aria-label':'Status file preview'}, statusText), h('button', {class:'btn small ghost', onclick:function(){ copyText(statusText); }}, 'COPY STATUS JSON'))));
+  var paste = h('textarea', {class:'paste', placeholder:'Paste a progress backup here, then press Merge.', 'aria-label':'Paste a progress backup'});
+  var pickFile = h('input', {type:'file', accept:'.json,application/json,text/plain', hidden:true, 'aria-hidden':'true', tabindex:'-1', id:'backup-file', onchange:async function(){ var f = pickFile.files && pickFile.files[0]; if (!f) return; var t = await f.text(); pickFile.value = ''; await readBackup(t); }});
+  wrap.append(h('div', {class:'card'}, h('h2', {class:'h-pix'}, 'BACKUP FILE'),
+    h('p', {class:'sub'}, 'One file with your progress, notes, snippets and unfinished code. Opening one adds to what is here; it never removes anything.' + (kept ? ' Last saved ' + fmtDateTime(kept) + '.' : '')),
+    h('div', {class:'row'}, h('button', {class:'btn small', type:'button', onclick:saveBackupFile}, 'SAVE A FILE'), h('button', {class:'btn small ghost', type:'button', onclick:function(){ pickFile.click(); }}, 'OPEN A FILE'), pickFile),
+    h('details', {class:'sub', style:'margin-top:12px'}, h('summary', null, 'Copy and paste instead'),
+      h('div', {class:'row', style:'margin:8px 0'}, h('button', {class:'btn small ghost', onclick:function(){ copyText(backupText()); }}, 'COPY PROGRESS'),
+        h('button', {class:'btn small ghost', onclick:async function(){ if (await readBackup(paste.value)) paste.value = ''; }}, 'MERGE')), paste),
     Local.undo ? h('div', {class:'row', style:'margin-top:12px'}, h('button', {class:'btn small', onclick:async function(){
       var prev = null; try { prev = JSON.parse(Local.undo); } catch(e){}
       Local.undo = null; if (prev && !(await addBackup(prev, 'the copy from before the reset'))) rerender();
@@ -4682,30 +4748,35 @@ function appUrl(){
 }
 function addDays(key, n){ var d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return keyOf(d); }
 function shiftOn(key){
-  var o = G.shiftDays && G.shiftDays[key];
-  if (o) return o.shift;
-  var d = G.planDays && G.planDays[key]; return d ? (d.shift || null) : undefined;
+  var o = G.shiftDays && G.shiftDays[key]; return o ? o.shift : undefined;
 }
 var DAYKIND = {night:{kind:'night', cap:0, slot:'free', note:'night shift: rest'}, 'first-night':{kind:'night', cap:0, slot:'free', note:'night shift: rest'},
   postnight:{kind:'postnight', cap:15, slot:'free', note:'after a night: light reviews only'},
   day:{kind:'day', cap:30, slot:'before', note:'shift day'}, evening:{kind:'day', cap:30, slot:'before', note:'shift day'},
   leave:{kind:'free', cap:75, slot:'free', note:'on leave'}, off:{kind:'free', cap:75, slot:'free', note:''}};
 function dayLoad(key){
-  /* how much Lime asks for on a day, around your rota: Opus's shifts.json (its own day kinds) first, else Citrus's plan.json */
+  /* how much fits on a day, around your rota: Opus's shifts.json only (it knows swaps and overtime). A day it does not list is unknown, not free. */
   var o = G.shiftDays && G.shiftDays[key];
   if (o && DAYKIND[o.dayKind]) return Object.assign({}, DAYKIND[o.dayKind]);
   var sh = shiftOn(key), prev = shiftOn(addDays(key, -1));
   if (sh && sh.overnight === true) return {kind:'night', cap:0, slot:'free', note:'night shift: rest'};
   if (prev && prev.overnight === true) return {kind:'postnight', cap:15, slot:'free', note:'after a night: light reviews only'};
   if (sh) return {kind:'day', cap:30, slot:'before', note:'shift day'};
+  if (!o) return {kind:'unknown', cap:15, slot:'free', note:''};
   return {kind:'free', cap:75, slot:'free', note:''};
 }
+var REST_DAYS = 14;
+/* the last day with any study on it (a day number), or -1 when nothing was ever done */
+function lastStudyDay(){ var gone = awayDays(); return todayStudied() ? dayNum() : gone ? dayNum() - gone : -1; }
+function todayStudied(){ var d = S.days[keyOf()]; return !!d && ((d.xp || 0) > 0 || (d.cards || 0) > 0); }
 function buildStatus(){
   var t = keyOf(), due = dueTotal(), nl = nextLesson();
   var known = cardList().filter(function(c){ return c.st && c.st.ivl >= 21; }).length;
   var rd = redoPick(), load = dayLoad(t), showXp = !!S.set.showXp;
   var want = Math.round(due * 0.4) + (nl ? 35 : 0) + (rd ? 8 : 0);
   var minutes = load.cap === 0 ? 0 : Math.max(10, Math.min(load.cap, want));
+  /* Lime takes no time in Citrus unless "Let Citrus plan Lime time" is on. Untouched for two weeks (or never started), it rests: nothing due, nothing pending. */
+  var last = lastStudyDay(), rest = last < 0 || dayNum() - last >= REST_DAYS, book = !!S.set.planTime && !rest;
   var bits = [];
   if (due) bits.push(due + ' cards due');
   if (nl) bits.push('next: ' + nl.title);
@@ -4716,27 +4787,28 @@ function buildStatus(){
   var lessonsDone = LESSONS.filter(function(L){ return lp(L).done; }).length;
   var base = appUrl();
   var asks = [];
-  if (minutes > 0 && (due || nl || rd)) asks.push({date:t, title:load.kind === 'postnight' ? 'Lime: light reviews' : (nl ? 'Lime: ' + nl.title : 'Lime: reviews'), minutes:minutes, slot:load.slot});
-  for (var i = 1; i <= 6; i++){
+  if (book && minutes > 0 && (due || nl || rd)) asks.push({date:t, title:load.kind === 'postnight' ? 'Lime: light reviews' : (nl ? 'Lime: ' + nl.title : 'Lime: reviews'), minutes:minutes, slot:load.slot});
+  for (var i = 1; book && i <= 6; i++){
     var k = addDays(t, i), ld = dayLoad(k);
+    if (ld.kind === 'unknown') continue;   /* rota not loaded */
     if (ld.cap > 0 && (nl || due)) asks.push({date:k, title:ld.kind === 'postnight' ? 'Lime: light reviews' : 'Lime: study', minutes:Math.min(ld.cap, nl ? 45 : 20), slot:ld.slot});
   }
   /* Citrus caps action labels at 28 characters and icons at 4 UTF-16 units */
-  function act(id, label, minutes){ return {id:id, label:hubCut(label, 28), url:base, icon:HUB_ICON, minutes:minutes}; }
+  function act(id, label, minutes){ return {id:id, label:hubCut(label, 28), url:base + '?do=' + id, icon:HUB_ICON, minutes:minutes}; }
   var extra = {due:due, lessonsDone:lessonsDone, lessonsTotal:LESSONS.length, cardsKnown:known, solved:Object.keys(S.done).length,
-    districtsRestored:TRACKS.filter(function(x){ return trackRestored(x.id); }).length, district:nl ? TBY[nl.track].district : null, dayKind:load.kind};
+    districtsRestored:TRACKS.filter(function(x){ return trackRestored(x.id); }).length, district:nl ? TBY[nl.track].district : null, dayKind:load.kind, resting:rest, minutesNeeded:minutes};
   if (showXp){ extra.streak = calcStreak(); extra.xp = totalXp(); }   /* no-pressure mode: no streak or XP leaves the device */
   var st = {
     app:APP.id, title:APP.title, icon:HUB_ICON, color:APP.color, url:base, version:APP.version, contract:2, drive:{byTag:true},
     updatedAt:new Date().toISOString(),
-    summary:bits.join(' · ') || 'All caught up',
-    due:due, estimatedMinutes:minutes, nextDue:(due || nl || rd) ? (load.cap ? 'now' : 'tomorrow') : 'tomorrow',
+    summary:rest ? (last < 0 ? 'Not started yet' : 'Resting since ' + fmtDay(last) + '. Nothing is waiting.') : bits.join(' · ') || 'All caught up',
+    due:rest ? 0 : due, nextDue:rest ? null : (due || nl || rd) ? (load.cap ? 'now' : 'tomorrow') : 'tomorrow',
     today:{date:t, done:items >= 3 && dueToday() === 0},
-    next:minutes ? {title: nl ? 'Lime: ' + nl.title : 'Lime: review', minutes:minutes} : null,
+    next:book && minutes ? {title: nl ? 'Lime: ' + nl.title : 'Lime: review', minutes:minutes} : null,
     asks:asks,
-    pending: [].concat(due ? [due + ' cards due'] : [], nl ? ['Lesson ' + nl.n + ': ' + nl.title] : [], rd ? ['Re-do: ' + rd.ex.title] : []),
+    pending: rest ? [] : [].concat(due ? [due + ' cards due'] : [], nl ? ['Lesson ' + nl.n + ': ' + nl.title] : [], rd ? ['Re-do: ' + rd.ex.title] : []),
     metrics:[
-      {key:'cards-due', label:'Cards due', value:due, goal:0, unit:'cards', date:t},
+      {key:'cards-due', label:'Cards due', value:rest ? 0 : due, goal:0, unit:'cards', date:t},
       {key:'items', label:'Exercises and predictions today', value:items, goal:5, unit:'items', date:t},
       {key:'reviews', label:'Card reviews today', value:d.cards || 0, unit:'reviews', date:t},
       {key:'lessons', label:'Lessons complete', value:lessonsDone, goal:LESSONS.length, unit:'lessons', date:t},
@@ -4747,16 +4819,18 @@ function buildStatus(){
     extra:extra
   };
   if (showXp) st.streak = extra.streak;
+  if (book) st.estimatedMinutes = minutes;
   return st;
 }
 var G = {
   clientId:'753489712404-ra7ahu34gjl305b4ss1765idmqg7am5s.apps.googleusercontent.com',
   scope:'https://www.googleapis.com/auth/drive',
   /* the access token lives in memory only (never in localStorage, where the learner's own Python could read it) */
-  token:null, exp:0, unavailable:false, ids:{}, verified:{}, aliveAt:{}, inflight:{}, queues:{}, last:0, lastErr:'', errKind:'', plan:null, planDays:{}, planAt:0, shiftDays:{}, shiftsAt:0, shiftsNote:'',
+  token:null, exp:0, unavailable:false, ids:{}, verified:{}, aliveAt:{}, inflight:{}, queues:{}, last:0, lastErr:'', errKind:'', plan:null, planAt:0, shiftDays:{}, shiftsAt:0, shiftsNote:'',
   statusAt:0, statusH:'', statusId:'', syncedH:'', synced:false, pageToken:'', fullAt:0, heal:false, healed:0, rounds:0
 };
 try { G.ids = JSON.parse(LS.get('lime.gids') || '{}') || {}; } catch(e){}
+try { var keptShifts = JSON.parse(LS.get('lime.shifts') || 'null'); if (keptShifts && isObj(keptShifts.days)) G.shiftDays = keptShifts.days; } catch(e){}
 try { localStorage.removeItem('lime.gtok'); } catch(e){}   /* tokens saved by Lime 2.1 */
 function saveIds(){ LS.set('lime.gids', JSON.stringify(G.ids)); }
 function gValid(){ return !!G.token && Date.now() < G.exp - 60000; }
@@ -5044,7 +5118,7 @@ function cleanShift(v){
   return {code:typeof v.code === 'string' ? v.code.slice(0, 12) : '', label:typeof v.label === 'string' ? v.label.slice(0, 60) : '',
     start:HUB_TIME.test(v.start || '') ? v.start : '', end:HUB_TIME.test(v.end || '') ? v.end : '', overnight:v.overnight === true};
 }
-function planReset(){ G.plan = []; G.planDays = {}; G.planAt = Date.now(); }
+function planReset(){ G.plan = []; G.planAt = Date.now(); }
 /* Opus (internal id and Drive tag still `mandarin`) publishes shifts.json: {app, contract, me, days:[{date, kind, code, label,
    start, end, overnight, dayKind}], roster, legend}. Lime reads only your own days, never the roster or names. */
 var MANDARIN_DIR = ['My Apps', 'hub', 'mandarin'];
@@ -5068,6 +5142,7 @@ async function gLoadShifts(){
   try { j = await readJson(f.id); } catch(e){ G.shiftDays = {}; G.shiftsAt = Date.now(); if (e instanceof SyntaxError){ G.shiftsNote = 'Opus\'s shifts.json could not be read'; return; } throw e; }
   var days = cleanShiftDays(j);
   G.shiftDays = days || {}; G.shiftsAt = Date.now(); G.shiftsNote = days ? '' : 'Opus\'s shifts.json could not be read';
+  if (days) LS.set('lime.shifts', JSON.stringify({at:G.shiftsAt, days:days}));   /* so Home knows the shift before the next sign-in */
 }
 async function gLoadPlan(){
   var dir = await appDir('citrus', CITRUS_DIR, false);
@@ -5076,12 +5151,6 @@ async function gLoadPlan(){
   if (!f) return planReset();
   var j;
   try { j = await readJson(f.id); } catch(e){ planReset(); if (e instanceof SyntaxError) throw new Error('plan'); throw e; }
-  var days = {};
-  if (j && j.days && typeof j.days === 'object' && !Array.isArray(j.days)) Object.keys(j.days).forEach(function(k){
-    var d = j.days[k]; if (!hubDate(k) || !d || typeof d !== 'object') return;
-    days[k] = {shift:cleanShift(d.shift)};
-  });
-  G.planDays = days;
   var blocks = (j && Array.isArray(j.blocks)) ? j.blocks : [];
   G.plan = blocks.filter(function(b){ return b && typeof b === 'object' && b.app === APP.id && hubDate(b.date) && HUB_TIME.test(b.start || '') && HUB_TIME.test(b.end || ''); }).map(function(b){
     return {date:b.date, start:b.start, end:b.end, title:typeof b.title === 'string' && b.title.trim() ? b.title.slice(0, 80) : 'Lime', status:b.status === 'accepted' ? 'accepted' : 'suggested'};
@@ -5278,6 +5347,8 @@ function onRoute(){
   else window.scrollTo(0, 0);
   if (key !== prevKey && !NAV.first) focusHeading();
   NAV.first = false;
+  /* pages with programs: start Python quietly in the background, so the first RUN answers at once */
+  if (/^(lesson|story|bench|redo)$/.test(route.name) && Py.state === 'idle') setTimeout(function(){ if (Py.state === 'idle' && document.visibilityState === 'visible') Py.load().catch(function(){}); }, 1200);
 }
 /* B / Escape: close, leave, or go back one page (never past Lime's first page) */
 function goBack(){

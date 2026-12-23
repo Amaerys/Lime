@@ -1,5 +1,5 @@
 /* Lime service worker: offline shell, cache-first; a new version waits until the user taps Update. */
-const VERSION = '3.0.1-215774426d';
+const VERSION = '3.1.0-aa00c9fa67';
 const SHELL = 'lime-shell-' + VERSION;
 const FONTS = 'lime-fonts';
 const FILES = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-180.png", "icons/favicon.png", "vendor/brython/brython.min.js", "vendor/brython/brython_stdlib.js"];

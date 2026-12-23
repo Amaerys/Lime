@@ -2,7 +2,7 @@
 - fresh Drive: My Apps/hub/lime is created and tagged citrusApp=lime; status.json says drive.byTag and links to this site
 - after Citrus moved and renamed the folder (Citrus/Learning/Tech/Programming - Lime): Lime writes there, recreates nothing
 - shifts from Opus (shifts.json in the folder tagged mandarin): a night today asks for 0 minutes, the day after a night 15,
-  a day shift 30 (slot before), a day off up to 75; with no shifts.json, Citrus's plan.json days[date].shift is used
+  a day shift 30 (slot before), a day off up to 75. Shifts come from Opus only
 """
 import asyncio, datetime, itertools, json, os, re, sys, urllib.parse
 from playwright.async_api import async_playwright
@@ -189,6 +189,8 @@ async def main():
                 cf = d.add("Citrus", hub, props={"citrusApp": "citrus"})
                 d.add("plan.json", cf, "application/json", json.dumps(with_plan))
             pg = await device(d)
+            # Lime books time in Citrus only when "Let Citrus plan Lime time" is on, and only while it is being used
+            await pg.evaluate("""() => { const S = __lime.state(), d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); S.set.planTime = true; S.days[k] = {xp:10}; }""")
             await pg.evaluate("__lime.syncAll(true)")
             st = json.loads(d.live("status.json")[0]["content"])
             a = [x for x in st.get("asks", []) if x["date"] == iso(TODAY)]
@@ -204,9 +206,6 @@ async def main():
         ok(a is not None and 30 < a["minutes"] <= 75 or (a and a["minutes"] <= 75), "day off: up to 75 (%s)" % a)
         txt = await pg.evaluate("(location.hash='#me', new Promise(r => setTimeout(() => r(document.querySelector('#view').textContent), 400)))")
         ok("From Opus" in txt, "Me says where the shifts come from")
-        plan = {"days": {iso(TODAY): {"shift": {"code": "N2", "label": "Night", "start": "20:00", "end": "08:00", "overnight": True}}}, "blocks": []}
-        st, a, pg = await asks_for(None, plan)
-        ok(a is None or a["minutes"] == 0, "no shifts.json: Citrus plan.json night still respected (%s)" % a)
         ok(not pg.errs, "no page errors %s" % pg.errs[:2])
         await b.close()
     print("FAILS:", FAILS)
