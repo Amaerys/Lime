@@ -44,6 +44,8 @@ Go back: Cloudflare > Worker `lime` > Deployments > Rollback, or `git revert` an
 - No streaks or points sent to Citrus unless the owner switched them on; no nagging after time away.
 - This repo is public: no personal data.
 
+- The day's number of cards is a suggestion, never a wall: when the plan is done, `startReview(true)` gives ten more for as long as there are cards. `node source/tests/more.mjs`.
+
 ## 6. Known traps
 - **`all(...)` and `any(...)` over a generator hide errors in Brython.** The build rejects them; write `all([...])`. Never compare a learner's value with `==` in a check; use `check_eq` or `eq`.
 - **Cloudflare answers `/index.html` with a redirect.** A cached redirect cannot open a page, so the worker stores `./` only. Do not add `index.html` to `FILES` in `build_pwa.py`.

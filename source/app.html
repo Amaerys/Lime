@@ -696,7 +696,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.1.1'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.1.2'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
@@ -1312,7 +1312,7 @@ function reviewPlan(list){
   if (reason === 'backlog') note = gap >= 3 ? 'No new cards today, only reviews.' : 'No new cards today: ' + overdue + ' reviews are waiting, so today is for those.';
   else if (reason === 'away') note = 'No new cards today, only reviews.';
   if (!reason && waiting > due) reason = 'cap';
-  if (waiting > due) note +=(note ? ' ' : '') + (waiting - due) + ' more wait for the next days; today is capped at ' + cap + ' so the pile stays manageable.';
+  if (waiting > due) note +=(note ? ' ' : '') + (waiting - due) + ' more are waiting; today\'s plan stops at ' + cap + ' so the pile stays manageable.';
   if (!reason && unseen && perDay && newLeft === 0){ reason = 'limit'; note = 'Today\'s ' + perDay + ' new cards are done.'; }
   return {due:due, shownToday:shown, newToday:nw, newDone:newDone, waiting:waiting, overdue:overdue, cap:cap, away:gap, unseen:unseen, reason:reason, note:note.trim()};
 }
@@ -4369,8 +4369,13 @@ function examResult(tid){
 
 /* ---- flashcards ---- */
 var cardKeyHandler = null, cardCtl = null, heldTimer = null, undoSnap = null;
-function startReview(){
+/* the plan is a suggestion, never a wall: when it is done, ten more at a time for as long as you like (waiting reviews first, then new cards) */
+var MORE = 10;
+function moreCards(plan){ return Math.min(MORE, plan.waiting + plan.unseen); }
+function moreButton(plan, cls){ var n = moreCards(plan); return n ? h('button', {class:cls || 'btn', onclick:function(){ startReview(true); rerender(); }}, n + ' MORE') : null; }
+function startReview(more){
   var t = dayNum(), list = cardList(), plan = reviewPlan(list);
+  if (more === true){ plan.due = Math.min(MORE, plan.waiting); plan.newToday = Math.min(MORE - plan.due, plan.unseen); }
   /* the most overdue (relative to their interval) first when capped; then shuffled */
   var due = list.filter(function(c){ return c.st && c.st.due <= t; })
     .sort(function(a, b){ return (t - b.st.due) / Math.max(1, b.st.ivl || 0) - (t - a.st.due) / Math.max(1, a.st.ivl || 0); }).slice(0, plan.due);
@@ -4463,7 +4468,7 @@ function summaryView(){
     R.left ? h('p', {class:'sub'}, R.left + ' card' + (R.left === 1 ? ' was' : 's were') + ' left. They stay due and come first next time.') : null,
     (plan.due + plan.newToday) ? h('p', {class:'sub'}, 'Still available today: ' + plan.due + ' due, ' + plan.newToday + ' new.') : null,
     h('p', null, nx.length ? 'Next reviews: ' + nx.map(function(x){ return x[1] + ' on ' + fmtDay(x[0]); }).join(', ') + '.' : 'No reviews scheduled yet.'),
-    h('div', {class:'row', style:'justify-content:center'}, (plan.due + plan.newToday) ? h('button', {class:'btn ghost', onclick:function(){ startReview(); rerender(); }}, 'KEEP GOING') : null, h('a', {class:'btn', href:'#home'}, 'BACK HOME')));
+    h('div', {class:'row', style:'justify-content:center'}, (plan.due + plan.newToday) ? h('button', {class:'btn ghost', onclick:function(){ startReview(); rerender(); }}, 'KEEP GOING') : moreButton(plan, 'btn ghost'), h('a', {class:'btn', href:'#home'}, 'BACK HOME')));
   return wrap;
 }
 function waitView(){
@@ -4494,9 +4499,9 @@ function cardsView(){
   var plan = reviewPlan(list), due = plan.due, nw = plan.newToday;
   var spaceBox = h('input', {type:'checkbox', checked:!!S.set.spaceGood, onchange:function(){ S.set.spaceGood = spaceBox.checked; save(); }});
   wrap.append(h('div', {class:'card'}, h('h1', {class:'title'}, 'FLASHCARDS'),
-    h('p', {class:'sub'}, list.length ? due + ' due' + (plan.shownToday ? ' (' + plan.shownToday + ' already reviewed today)' : '') + ', ' + nw + ' new today (limit ' + S.set.newPerDay + '). ' + list.length + ' cards unlocked, including NIT\'s Index terms.' : 'A lesson\'s cards join your reviews when the lesson is 60% done.'),
+    h('p', {class:'sub'}, list.length ? due + ' due' + (plan.shownToday ? ' (' + plan.shownToday + ' already reviewed today)' : '') + ', ' + nw + ' new today. ' + list.length + ' cards unlocked, including NIT\'s Index terms.' : 'A lesson\'s cards join your reviews when the lesson is 60% done.'),
     plan.note ? nitBox(plan.note) : null,
-    (due + nw) ? h('button', {class:'btn', onclick:function(){ startReview(); rerender(); }}, 'START REVIEW') : (list.length ? h('p', null, 'All caught up. Come back tomorrow.') : h('a', {class:'btn', href:'#map'}, 'GO TO THE LESSONS')),
+    (due + nw) ? h('button', {class:'btn', onclick:function(){ startReview(); rerender(); }}, 'START REVIEW') : (list.length ? h('div', null, h('p', null, moreCards(plan) ? 'Today\'s plan is done. There is more if you want it.' : 'All caught up: you have seen every card you unlocked.'), moreButton(plan)) : h('a', {class:'btn', href:'#map'}, 'GO TO THE LESSONS')),
     list.length ? h('label', {class:'sub', style:'display:flex;gap:8px;align-items:center;margin-top:12px'}, spaceBox, 'After flipping, Space rates Good') : null));
   if (quizPool().length >= 4) wrap.append(h('div', {class:'card tight'}, h('b', null, 'Checkpoint quiz'),
     h('div', {class:'sub'}, 'Eight predict-the-output questions mixed from every lesson you have opened. ' + (quizDue() ? 'One is due.' : 'Take one any time.')),
@@ -4677,8 +4682,8 @@ function meView(){
     h('div', {class:'field'}, h('label', null, 'Theme'), seg('Theme', [['auto', 'AUTO'], ['light', 'LIGHT'], ['dark', 'DARK']], S.set.theme, function(v){ S.set.theme = v; applyTheme(); save(); rerender(); })),
     h('div', {class:'field'}, h('label', null, 'Text size'), seg('Text size', [['100', '100%'], ['115', '115%'], ['130', '130%']], String(S.set.textSize || 100), function(v){ S.set.textSize = +v; applyTheme(); save(); rerender(); })),
     h('div', {class:'field'}, h('label', null, 'Editor key row'), seg('Editor key row', [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']], editorPrefs.get().keys, function(v){ editorPrefs.set({keys:v}); rerender(); })),
-    slider('set-new', 'New cards per day', 0, 30, 1, S.set.newPerDay, function(v){ S.set.newPerDay = v; save(); chrome(); }),
-    slider('set-max', 'Most reviews per day', 10, 200, 10, S.set.maxReviews, function(v){ S.set.maxReviews = v; save(); chrome(); }),
+    slider('set-new', 'New cards planned per day', 0, 30, 1, S.set.newPerDay, function(v){ S.set.newPerDay = v; save(); chrome(); }),
+    slider('set-max', 'Reviews planned per day', 10, 200, 10, S.set.maxReviews, function(v){ S.set.maxReviews = v; save(); chrome(); }),
     toggle('City mode', S.set.cityMode, function(v){ S.set.cityMode = v; save(); rerender(); }, 'Adds the cabinet of earned items and calls re-dos "odd jobs". The story, map and city jobs are always on.'),
     toggle('Feedback sounds', !!S.set.sound, function(v){ S.set.sound = v; save(); if (v) Snd.right(); rerender(); }, 'Short blips for right and wrong answers, a jingle when something unlocks and a soft page-turn in the story. Generated in the page; nothing is downloaded.'),
     toggle('City ambience', !!S.set.ambience, function(v){ S.set.ambience = v; save(); Snd.ambience(v); rerender(); }, 'A soft clockwork tick-tock, once a second. Silent during the exam and while you type.'),
