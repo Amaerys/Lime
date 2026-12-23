@@ -1,5 +1,4 @@
 __pycache__/
-*.png
-out/page.html
+out/
 pwa/
-out/srv/
+node_modules/

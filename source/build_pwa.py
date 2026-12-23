@@ -1,4 +1,4 @@
-"""Build the installable Lime (GitHub Pages) into pwa/dist from out/lime.html.
+"""Build the installable Lime (https://lime.citrusgrove.dev/) into pwa/dist from out/lime.html; make.sh then copies it to the repo root.
 
 dist/
   index.html            the app, with manifest, icons, Brython from vendor/, service worker registration
@@ -12,7 +12,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(HERE, "pwa", "dist")
-BRY = os.path.join(HERE, "..", "node_modules", "brython")
+BRY = os.path.join(HERE, "..", "vendor", "brython")
 
 app = open(os.path.join(HERE, "out", "lime.html"), encoding="utf-8").read()
 version = re.search(r"version:'([\d.]+)'", app).group(1)
@@ -23,35 +23,41 @@ os.makedirs(os.path.join(DIST, "vendor", "brython"))
 for f in ("brython.min.js", "brython_stdlib.js"):
     shutil.copy(os.path.join(BRY, f), os.path.join(DIST, "vendor", "brython", f))
 
-# ---- icons from the same pixel art as the logo
-ART = ['......ss....', '.....ssl....', '...ggggggg..', '..gGGGGGGGg.', '.gGGGwGGGGGg', '.gGGwGGGGGGg',
-       '.gGGGGGGGGGg', '.gGGGGGGGGGg', '..gGGGGGGGg.', '...gGGGGGg..', '....ggggg...', '............']
-COL = {'g': (0x4E, 0x8F, 0x12), 'G': (0x8B, 0xD1, 0x22), 'w': (0xEA, 0xF9, 0xBA), 's': (0x7A, 0x5B, 0x2E), 'l': (0x5D, 0xAA, 0x1A)}
+# ---- icons: the logo (braces + clock slice, content/logo-marks.json "B") drawn pixel by pixel on a dark tile
+MARK = json.load(open(os.path.join(HERE, "content", "logo-marks.json")))["B"]
+PIX = []
+for grp in re.finditer(r'<g class="lg-br[^"]*" fill="currentColor">(.*?)</g>', MARK):
+    for m in re.finditer(r'<rect x="([\d.]+)" y="([\d.]+)" width="1" height="1"/>', grp.group(1)):
+        PIX.append((float(m.group(1)), float(m.group(2)), "#E6F2D0"))
+for m in re.finditer(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#[0-9a-fA-F]{6})"/>', MARK):
+    x, y, w, hh, c = float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(5)
+    for yy in range(int(hh)):
+        for xx in range(int(w)):
+            PIX.append((x + xx, y + yy, c))
 BG = (0x0B, 0x12, 0x06)
 
 
 def icon(size, pad_frac, name):
     img = Image.new("RGB", (size, size), BG)
-    inner = int(size * (1 - 2 * pad_frac))
-    cell = inner // 12
-    off = (size - cell * 12) // 2
-    for y, row in enumerate(ART):
-        for x, ch in enumerate(row):
-            if ch in COL:
-                for yy in range(cell):
-                    for xx in range(cell):
-                        img.putpixel((off + x * cell + xx, off + y * cell + yy + cell // 2), COL[ch])
+    cell = max(1, int(size * (1 - 2 * pad_frac)) // 32)
+    ox, oy = (size - cell * 32) // 2, (size - cell * 20) // 2
+    for x, y, c in PIX:
+        col = tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+        x0, y0 = ox + int(x * cell), oy + int(y * cell)
+        for yy in range(cell):
+            for xx in range(cell):
+                img.putpixel((x0 + xx, y0 + yy), col)
     img.save(os.path.join(DIST, "icons", name))
 
 
-icon(192, 0.08, "icon-192.png")
-icon(512, 0.08, "icon-512.png")
-icon(512, 0.2, "maskable-512.png")
-icon(180, 0.1, "apple-180.png")
-icon(64, 0.04, "favicon.png")
+icon(192, 0.06, "icon-192.png")
+icon(512, 0.06, "icon-512.png")
+icon(512, 0.16, "maskable-512.png")
+icon(180, 0.08, "apple-180.png")
+icon(64, 0.0, "favicon.png")
 
 manifest = {
-    "id": "/Lime/", "name": "Lime", "short_name": "Lime",
+    "id": "./", "name": "Lime", "short_name": "Lime",
     "description": "Learn programming and computer science in Calx, the Clockwork City.",
     "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
     "background_color": "#0B1206", "theme_color": "#8BD122",
@@ -68,14 +74,14 @@ HEAD = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#EDF3DF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#142010" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#030604" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Learn programming and computer science in Calx, the Clockwork City.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}
-#upd{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:80;font:8px/1.6 'Press Start 2P',monospace;letter-spacing:.5px;-webkit-font-smoothing:none;background:#FFD75E;color:#17230E;border:2px solid #17230E;box-shadow:3px 3px 0 #17230E;padding:10px 14px;cursor:pointer}</style>
+#upd{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:80;font:8px/1.6 'Press Start 2P',monospace;background:#FFD75E;color:#17230E;border:2px solid #17230E;box-shadow:3px 3px 0 #17230E;padding:10px 14px;cursor:pointer}</style>
 <script>window.__LIME_BRYTHON_BASE = 'vendor/brython/';</script>
 </head>
 <body>
@@ -106,20 +112,32 @@ TAIL = """
 index = HEAD + app + TAIL
 open(os.path.join(DIST, "index.html"), "w", encoding="utf-8").write(index)
 
-files = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png",
+files = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png",
          "icons/apple-180.png", "icons/favicon.png", "vendor/brython/brython.min.js", "vendor/brython/brython_stdlib.js"]
 h = hashlib.sha256()
+h.update(index.encode("utf-8"))
 for f in files[1:]:
     h.update(open(os.path.join(DIST, f), "rb").read())
 tag = version + "-" + h.hexdigest()[:10]
 
+# Cloudflare Pages answers /index.html with a 308 to / ("clean URLs"). A worker that stores a redirected response
+# cannot serve a page from it (net::ERR_FAILED once it controls the page), so the shell is cached as ./ only, and
+# any redirected response is stored as a plain copy (claude/cloudflare-move.md).
 SW = """/* Lime service worker: offline shell, cache-first; a new version waits until the user taps Update. */
 const VERSION = '%s';
 const SHELL = 'lime-shell-' + VERSION;
 const FONTS = 'lime-fonts';
 const FILES = %s;
+async function plain(res){
+  if (!res.redirected) return res;
+  return new Response(await res.blob(), {status: res.status, statusText: res.statusText, headers: res.headers});
+}
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open(SHELL).then(c => Promise.all(FILES.map(async f => {
+    const res = await fetch(f, {cache: 'reload'});
+    if (!res.ok) throw new Error('Could not cache ' + f);
+    await c.put(f, await plain(res));
+  }))));
 });
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -130,11 +148,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === location.origin){
-    if (url.pathname.endsWith('manifest.webmanifest')){
-      e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); return r; }).catch(() => caches.match(req)));
+    if (req.mode === 'navigate'){
+      /* every page load is the app shell: ./ from this version's cache, the network only if it is missing */
+      e.respondWith(caches.open(SHELL).then(c => c.match('./')).then(hit => hit || fetch(req).then(plain)));
       return;
     }
-    e.respondWith(caches.match(req, {ignoreSearch: true}).then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : null)).then(hit => hit || fetch(req)));
+    if (url.pathname.endsWith('manifest.webmanifest')){
+      e.respondWith(fetch(req).then(plain).then(r => { const copy = r.clone(); caches.open(SHELL).then(c => c.put('manifest.webmanifest', copy)); return r; }).catch(() => caches.match('manifest.webmanifest')));
+      return;
+    }
+    e.respondWith(caches.match(req, {ignoreSearch: true}).then(hit => hit || fetch(req).then(plain)));
     return;
   }
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com'){
@@ -144,10 +167,24 @@ self.addEventListener('fetch', e => {
 });
 """ % (tag, json.dumps(files))
 open(os.path.join(DIST, "sw.js"), "w").write(SW)
-open(os.path.join(DIST, ".nojekyll"), "w").write("")
-open(os.path.join(DIST, "README.md"), "w").write(
-    "# Lime\n\nLearn programming and computer science in Calx, the Clockwork City.\n\n"
-    "Installable app: https://lime-calx.github.io/Lime/\n\n"
-    "Static PWA (GitHub Pages, main branch, root). Python runs in the page with Brython 3.14.3 (vendor/brython). "
-    "Progress syncs through Google Drive (`My Apps/hub/lime/`) following the My Apps hub contract.\n")
+open(os.path.join(DIST, "_headers"), "w").write("""# Cloudflare headers. The shell is not content-hashed, so the browser asks for it fresh; the service worker
+# keeps the offline copy and serves it until you tap Update.
+/sw.js
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache
+/vendor/*
+  Cache-Control: public, max-age=86400
+/icons/*
+  Cache-Control: public, max-age=604800
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+""")
 print("built", tag, sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(DIST) for f in fs) // 1024, "KB")

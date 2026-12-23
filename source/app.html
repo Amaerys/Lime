@@ -418,7 +418,7 @@ pre.src,.box pre{background:linear-gradient(to left,var(--code-bg) 50%,transpare
 /* touch: 44px targets */
 @media (pointer:coarse){
   .btn.small{min-height:44px}
-  .crumb{display:inline-flex;align-items:center;min-height:44px;padding:12px 0}
+  .crumb{display:flex;align-items:center;min-height:44px;padding:12px 0}
   .chip{min-height:44px;display:inline-flex;align-items:center}
   .seg button{min-height:44px}
   .note.deep>summary{min-height:44px;align-items:center}
@@ -513,6 +513,163 @@ pre code,.out code{color:inherit}
 .explain b code{font-family:var(--mono);font-size:.95em;font-weight:600;background:var(--panel);color:var(--ink);padding:0 .3em;border:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
 /* scene art: the band around the SVG matches its sky */
 .scene .art,.art{background:var(--sky)}
+
+/* ===== 3.0 step-through visualiser, walkthroughs, worked examples, practice folder ===== */
+#modal.stp-on{padding:0;align-items:stretch;justify-content:stretch;background:var(--bg)}
+.stp{display:flex;flex-direction:column;width:100%;height:100%;height:100dvh;background:var(--bg);color:var(--ink);
+  padding:env(safe-area-inset-top,0px) max(10px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(10px,env(safe-area-inset-left,0px))}
+.stp-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 4px 8px;border-bottom:2px solid var(--line)}
+.stp-hd h2{font-family:var(--pix);font-size:8px;font-size:round(nearest,.5rem,8px);line-height:1.6;margin:0}
+.stp-hd .sp{flex:1}
+.stp-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.stp-wait{padding:24px 8px;color:var(--muted)}
+.stp-main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(120px,34%) minmax(0,1fr);gap:10px;padding:10px 0}
+@media (min-width:900px){.stp-main{grid-template-rows:none;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}}
+.stp-left{min-height:0;display:flex;flex-direction:column;gap:6px}
+.stp-seg{font-weight:700;font-size:.8125rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.stp-seg.chk{color:var(--warn)}
+.stp-codewrap{flex:1;min-height:0;overflow:auto;background:var(--code-bg);border:2px solid var(--line);box-shadow:3px 3px 0 var(--shadow)}
+.stp-code{list-style:none;margin:0;padding:6px 0;font-family:var(--mono);font-size:.875rem;line-height:1.6;color:var(--code-ink)}
+.stp-code li{display:flex;gap:10px;padding:0 10px 0 0;border-left:4px solid transparent;transition:background .2s}
+.stp-code .ln{flex:none;width:2.6em;text-align:right;color:#7f9a66;user-select:none}
+.stp-code code{background:none;border:0;padding:0;color:inherit;font-size:inherit;white-space:pre}
+.stp-code li.cur{background:color-mix(in srgb,var(--accent) 26%,transparent);border-left-color:var(--accent)}
+.stp-code li.cur .ln{color:var(--code-ink)}
+.stp-code li.was{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.stp-state{position:relative;min-height:0;overflow:auto;padding:2px 4px 12px;display:flex;flex-direction:column;gap:12px}
+.stp-state h3{font-family:var(--body);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:.75rem;margin:0 0 6px;color:var(--muted)}
+.stp-arrows{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:1}
+.stp-arrows path{fill:none;stroke:var(--ink);stroke-width:2;opacity:.55}
+.stp-arrows circle{fill:var(--ink);opacity:.7}
+.stp-note{border:2px solid var(--line);background:var(--panel);padding:10px 12px;font-size:.9375rem}
+.stp-note p{margin:0 0 6px}.stp-note p:last-child{margin:0}
+.stp-note .nit{margin:0}
+.stp-frames{display:flex;flex-direction:column;gap:8px}
+.stp-frame{border:2px solid var(--line);background:var(--panel);padding:8px 10px;box-shadow:2px 2px 0 var(--shadow)}
+.stp-frame:not(.cur){opacity:.78;box-shadow:none;border-style:dashed}
+.stp-fh{font-family:var(--mono);font-weight:600;font-size:.875rem;display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.stp-row{display:grid;grid-template-columns:minmax(4em,max-content) minmax(0,1fr);gap:4px 14px;align-items:center;justify-items:start;padding:3px 6px;font-family:var(--mono);font-size:.875rem;border-radius:2px}
+.stp-vars{display:grid;gap:12px}
+@media (min-width:560px){.stp-wide .stp-vars{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.stp-n{font-weight:600}
+.stp-v{overflow-wrap:anywhere}
+.stp-v.fn{color:var(--muted)}
+.stp-v.hid{display:inline-block;min-width:2.2em;text-align:center;border:2px dashed var(--line);font-weight:700}
+.stp-row.chg{background:var(--warn-soft);animation:stpFlash .5s ease-out}
+.stp-row.new{background:var(--ok-soft);animation:stpFlash .5s ease-out}
+@keyframes stpFlash{from{box-shadow:0 0 0 3px var(--accent)}to{box-shadow:0 0 0 0 transparent}}
+.stp-ref{display:inline-block;font-family:var(--mono);font-size:.8125rem;padding:1px 6px;border:2px solid var(--line);background:var(--accent-soft);position:relative;z-index:2}
+.stp-heap{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding-left:12px}
+.stp-obj{border:2px solid var(--line);background:var(--panel);padding:6px 8px;min-width:0;max-width:100%;box-shadow:2px 2px 0 var(--shadow);position:relative;z-index:2}
+.stp-obj.chg{outline:3px solid var(--accent);outline-offset:1px;animation:stpFlash .5s ease-out}
+.stp-obj.shared{border-color:var(--warn);border-width:3px}
+.stp-oh{font-family:var(--mono);font-size:.8125rem;font-weight:600;margin-bottom:4px}
+.stp-cells{display:flex;flex-wrap:wrap;gap:0}
+.stp-cell{display:flex;flex-direction:column;align-items:center;min-width:2.4em;padding:2px 6px;border:1px solid color-mix(in srgb,var(--line) 45%,transparent);font-family:var(--mono);font-size:.875rem}
+.stp-cell.more{justify-content:center;color:var(--muted)}
+.stp-ix{font-size:.6875rem;color:var(--muted);min-height:1em}
+.stp-cells.dict{flex-direction:column}
+.stp-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px;font-family:var(--mono);font-size:.875rem;padding:2px 4px;border-bottom:1px solid color-mix(in srgb,var(--line) 30%,transparent)}
+.stp-k{font-weight:600}
+.stp-out{margin:0;padding:8px 10px;background:#0a1405;color:#C9E5A0;font-family:var(--mono);font-size:.84375rem;white-space:pre-wrap;word-break:break-word;border:2px solid var(--line);min-height:2.2em;max-height:30vh;overflow:auto}
+.stp-out mark{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inherit}
+.stp-out .sub{color:#7f9a66}
+.stp-ctl{border-top:2px solid var(--line);padding:8px 2px 10px;display:flex;flex-direction:column;gap:8px}
+.stp-ctl .row{gap:8px}
+.stp-scrub input{flex:1;min-width:140px;accent-color:var(--accent)}
+.stp-pos{font-weight:700;font-size:.875rem;white-space:nowrap}
+.stp-ask{border:2px solid var(--warn);background:var(--warn-soft);padding:8px 10px;margin-bottom:8px}
+.stp-ask .namebox{flex:1 1 160px;width:auto;min-width:0;font-family:var(--mono)}
+.stp-ans{padding:6px 10px;border:2px solid var(--line);margin-bottom:8px}
+.stp-ans.ok{background:var(--ok-soft)}.stp-ans.no{background:var(--bad-soft)}
+.btn.stepbtn{margin-left:0}
+.res .stepbtn{margin-top:6px}
+.walk,.worked{margin:16px 0;border:2px solid var(--line);background:var(--panel);box-shadow:3px 3px 0 var(--shadow)}
+.walk .hd,.worked .hd{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:2px solid var(--line);flex-wrap:wrap}
+.walk .hd h3,.worked .hd h3{font-family:var(--body);font-weight:700;font-size:1.0625rem;margin:0;flex:1;min-width:0}
+.walk pre.src,.worked pre.src{margin:0;border-left:0;border-right:0}
+.walk .bar2 .sub{font-size:.875rem}
+.worked .pr{padding:10px 14px}
+.worked .pr p{margin:0 0 8px}
+.wk-steps{margin:0;padding:0 14px 0 34px}
+.wk-step{padding:10px 0;border-top:2px dashed color-mix(in srgb,var(--line) 40%,transparent);animation:wkIn .3s ease-out}
+.wk-step p{margin:0 0 8px}
+@keyframes wkIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.worked > div:last-child .cell{margin:0 14px 14px}
+.worked > div:last-child > p{padding:0 14px}
+.filelist{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:.875rem}
+.linkish{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:32px}
+
+/* ===== 3.0 the signature (claude/signature.md), in Lime's pixel style: orange #ff7a1a only in these marks ===== */
+:root{--sig:#ff7a1a;--sig-deep:#e0600a;--sig-pale:#ffd9b8}
+/* the logo: braces + the clock slice; braces take the ink colour, the slice keeps its own */
+.brand{gap:12px}
+#logo{display:inline-flex;align-items:center;color:var(--ink)}
+#logo .lg{height:30px;width:auto;image-rendering:pixelated;overflow:visible;display:block}
+.lg-hand{transition:transform .35s steps(4)}
+.lg-br{transition:transform .25s steps(2)}
+html.py-run .lg-hand{animation:lgTick 4s steps(8) infinite}
+@keyframes lgTick{to{transform:rotate(360deg)}}
+html.lg-sync .lg-bl{transform:translateX(-2px)}
+html.lg-sync .lg-brr{transform:translateX(2px)}
+html.lg-sync .lg-hand{animation:lgTick 1.2s steps(8) infinite}
+html.lg-cheer .lg-hand{animation:lgTick .8s steps(8) 1}
+html.lg-cheer .lg-b{animation:lgHop .8s steps(4) 1}
+@keyframes lgHop{0%,100%{transform:none}25%{transform:translateY(-3px)}50%{transform:translateY(0)}75%{transform:translateY(-1px)}}
+/* corner fold: a square pixel fold on top-level cards, showing the orange underside */
+.card,.scene,.walk,.worked,.dlg{position:relative}
+.card::after,.scene::after,.walk::after,.worked::after,.dlg::after{content:"";position:absolute;top:-2px;right:-2px;width:18px;height:18px;pointer-events:none;
+  background:linear-gradient(to bottom left,var(--bg) 0 calc(50% - 1px),var(--line) calc(50% - 1px) calc(50% + 1px),var(--sig) calc(50% + 1px) 100%);
+  box-shadow:-2px 2px 0 0 color-mix(in srgb,var(--sig-deep) 70%,transparent)}
+.dlg::after{background:linear-gradient(to bottom left,#1d2216 0 calc(50% - 1px),var(--line) calc(50% - 1px) calc(50% + 1px),var(--sig) calc(50% + 1px) 100%)}
+#modal.stp-on .dlg::after{display:none}
+/* peel: a symmetrical rind strip under each screen title, drawn to the title's own width */
+.crumb{display:flex;width:max-content;max-width:100%}
+h1.title{display:inline-block;position:relative;padding-bottom:clamp(8px,.5em,13px);margin-bottom:12px}
+h1.title::after{content:"";position:absolute;left:0;right:0;bottom:0;height:clamp(7px,.44em,11px);pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5 C18 0.5 34 0 50 0 C66 0 82 0.5 100 5 C82 9.5 66 10 50 10 C34 10 18 9.5 0 5Z' fill='%23e0600a'/%3E%3Cpath d='M2 5 C19 1.6 35 1.2 50 1.2 C65 1.2 81 1.6 98 5 C81 7.4 65 7.8 50 7.8 C35 7.8 19 7.4 2 5Z' fill='%23ff7a1a'/%3E%3Cpath d='M12 4.2 C26 2.6 38 2.3 50 2.3 C62 2.3 74 2.6 88 4.2 C74 4.6 62 4.7 50 4.7 C38 4.7 26 4.6 12 4.2Z' fill='%23ffd9b8' opacity='.55'/%3E%3C/svg%3E") 100% 100%/100% 100% no-repeat;
+  transform-origin:center;animation:peelIn .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes peelIn{from{transform:scaleX(.2);opacity:0}to{transform:none;opacity:1}}
+/* pip: a small seed marks "now": the current tab, the frame that is running, the lesson you are on */
+.pip{display:inline-block;flex:none;width:7px;height:10px;background:var(--sig);vertical-align:middle;
+  clip-path:polygon(28% 0,72% 0,100% 30%,100% 70%,72% 100%,28% 100%,0 70%,0 30%);transform:rotate(-18deg)}
+.nav a[aria-current="page"]::before{content:"";position:absolute;top:4px;right:6px;width:6px;height:9px;background:var(--sig);
+  clip-path:polygon(28% 0,72% 0,100% 30%,100% 70%,72% 100%,28% 100%,0 70%,0 30%);transform:rotate(-18deg)}
+@media (min-width:900px){.nav a[aria-current="page"]::before{position:static;order:3;margin-left:auto}}
+.mission.now .t b::before{content:"";display:inline-block;width:7px;height:10px;margin-right:6px;background:var(--sig);vertical-align:1px;
+  clip-path:polygon(28% 0,72% 0,100% 30%,100% 70%,72% 100%,28% 100%,0 70%,0 30%);transform:rotate(-18deg)}
+
+/* ===== 3.0 motion: quick, clockwork-flavoured, and off under reduced motion ===== */
+#view>*{animation:viewIn .24s steps(6) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.bar>i{transition:width .5s steps(10)}
+.win:not([hidden]){animation:winIn .38s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes winIn{from{opacity:0;transform:scale(.96) translateY(4px)}to{opacity:1;transform:none}}
+.res li{animation:resIn .22s steps(4) both}
+.res li:nth-child(2){animation-delay:.04s}.res li:nth-child(3){animation-delay:.08s}.res li:nth-child(4){animation-delay:.12s}.res li:nth-child(n+5){animation-delay:.16s}
+@keyframes resIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.toast{animation:toastIn .3s steps(5) both}
+@keyframes toastIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+.dtile{transition:transform .15s steps(3),box-shadow .15s steps(3)}
+.dtile:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--shadow)}
+.dtile:not(.locked):hover svg rect.win-lit{animation:winBlink .6s steps(2) 2}
+@keyframes winBlink{50%{opacity:.4}}
+.pred .fb.ok,.pz .res .ok,.teach .ok{animation:okPulse .45s steps(3) 1}
+@keyframes okPulse{0%{box-shadow:inset 0 0 0 3px var(--accent)}100%{box-shadow:inset 0 0 0 0 transparent}}
+.fcard{transition:transform .18s steps(3),box-shadow .18s steps(3)}
+.scene .body{animation:sceneIn .4s steps(8) both}
+@keyframes sceneIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media (prefers-reduced-motion:reduce){#view>*,.win,.res li,.toast,.scene .body,h1.title::after{animation:none!important}}
+
+/* cheat sheets */
+.cheat{width:100%;border-collapse:collapse;font-size:.9375rem}
+.cheat th{text-align:left;vertical-align:top;padding:6px 12px 6px 0;width:42%;font-weight:400}
+.cheat th code{white-space:pre-wrap;overflow-wrap:anywhere}
+.cheat td{padding:6px 0;vertical-align:top}
+.cheat tr+tr th,.cheat tr+tr td{border-top:1px dashed color-mix(in srgb,var(--line) 35%,transparent)}
+@media (max-width:520px){.cheat th,.cheat td{display:block;width:auto;padding:4px 0}.cheat tr{display:block;padding:6px 0}.cheat tr+tr{border-top:1px dashed color-mix(in srgb,var(--line) 35%,transparent)}.cheat tr+tr th,.cheat tr+tr td{border-top:0}}
+details.cheatcard>summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+details.cheatcard[open]>summary{margin-bottom:8px}
 </style>
 
 <div class="app" id="app">
@@ -532,7 +689,7 @@ pre code,.out code{color:inherit}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'2.2.1'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.0.1'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
@@ -661,7 +818,7 @@ LESSONS.forEach(function(L){ cityOf(L).terms.forEach(function(t, i){ TERMS.push(
 
 /* ================= state ================= */
 function blank(){
-  return {v:2, epoch:0, updatedAt:0, done:{}, pred:{}, read:{}, cards:{}, days:{}, teach:{}, notes:{}, redo:{}, exam:{}, seen:{}, snip:{}, examBy:{}, help:{},
+  return {v:2, epoch:0, updatedAt:0, done:{}, pred:{}, read:{}, cards:{}, days:{}, teach:{}, notes:{}, redo:{}, exam:{}, seen:{}, snip:{}, examBy:{}, help:{}, quiz:{},
     set:{theme:'auto', newPerDay:8, maxReviews:60, goalXp:40, showXp:false, cityMode:false, sound:false, appUrl:''}};
 }
 function isObj(x){ return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -698,7 +855,7 @@ function normalise(o){
   var set = Object.assign(b.set, isObj(src.set) ? src.set : {}); var s = Object.assign(b, src); s.set = set;
   s.epoch = numOf(s.epoch); s.updatedAt = numOf(s.updatedAt);
   /* drop malformed map entries so one bad entry cannot break a merge */
-  ['done','pred','read','cards','days','teach','notes','redo','exam','seen','snip','examBy','help'].forEach(function(k){
+  ['done','pred','read','cards','days','teach','notes','redo','exam','seen','snip','examBy','help','quiz'].forEach(function(k){
     var m = {}, src2 = isObj(s[k]) ? s[k] : {}, nums = k === 'read' || k === 'seen';
     for (var key in src2){ var v = src2[key]; if (isObj(v) || (nums && typeof v === 'number' && isFinite(v))) m[key] = v; }
     s[k] = m;
@@ -910,7 +1067,7 @@ function mergeState(a, b, opts){
   /* better(x, y): y replaces x */
   function earliest(x, y){ var tx = tOf(x), ty = tOf(y); return ty !== tx ? ty < tx : tieWin(x, y); }
   function newest(x, y){ var tx = tOf(x), ty = tOf(y); return ty !== tx ? ty > tx : tieWin(x, y); }
-  ['done', 'seen', 'read'].forEach(function(f){ pick(f, earliest); });
+  ['done', 'seen', 'read', 'quiz'].forEach(function(f){ pick(f, earliest); });
   ['redo', 'notes', 'snip'].forEach(function(f){ pick(f, newest); });
   /* help ladder (d04): newest record wins, but a hint, a peek or an attempt seen on either device is never forgotten */
   for (k in b.help){ var ha = out.help[k], hb = b.help[k]; if (!ha){ out.help[k] = hb; continue; }
@@ -985,7 +1142,9 @@ function unlocked(L){
   var t = TBY[L.track];
   if (t.idx === 0) return true;
   var prev = TRACKS[t.idx - 1];
-  return trackRestored(prev.id) || lessonsOf(prev.id).length === 0;
+  /* the next district opens when every lesson of the one before is at 60%: the road is walked in order,
+     but its exam and boss can wait (they stay open, and the story ending still needs them) */
+  return trackRestored(prev.id) || trackReady(prev.id) || lessonsOf(prev.id).length === 0;
 }
 function trackReady(tid){ var ls = lessonsOf(tid); return ls.length > 0 && ls.every(function(L){ return lp(L).pct >= UNLOCK; }); }
 function examPassed(tid){ return ((S.exam[tid] || {}).best || 0) >= 0.75; }
@@ -1226,7 +1385,7 @@ var NIT_LINES = {
   ],
   lesson:[
     'Lesson complete. One more window in Calx is lit. Tomorrow, try 1 re-do from memory: recalling beats rereading.',
-    'Complete. The Quarter is slightly louder now, in a good way. Lessons open at 60%, and you went all the way to 100%.',
+    'Complete. The district is slightly louder now, in a good way. Lessons open at 60%, and you went all the way to 100%.',
     'Lesson complete. Rereading its "Going deeper" notes now, while the basics are fresh, is a good use of 5 minutes.',
     'Complete. Write 1 sentence in MY NOTES about what you learned. Saying it in your own words fixes it better than rereading.',
     'Lesson complete. A short break helps now: memory settles between sessions, not only during them. 10 minutes is enough.',
@@ -1414,6 +1573,7 @@ function toast(msg, label, kind){
   var el = h('div', {class:'toast ' + kind, role:kind === 'bad' ? 'alert' : 'status'}, label ? h('b', null, label) : null, fmt(msg));
   var tb = $('#toasts'); tb.append(el); while (tb.children.length > 2) tb.firstChild.remove();
   if (label === 'UNLOCKED') Snd.unlock(); else if (label === 'DISTRICT RESTORED') Snd.unlock(420);
+  if (label === 'UNLOCKED' || label === 'DISTRICT RESTORED') logoCheer();
   setTimeout(function(){ el.remove(); }, kind === 'bad' ? 6000 : 3600);
   return el;
 }
@@ -1485,7 +1645,7 @@ var PY_FALLBACK = 'https://unpkg.com/brython@3.14.3/';
 function absUrl(u){ try { return new URL(u, location.href).href; } catch(e){ return u; } }
 /* the worker's own code: it is turned into a string, so it must not use anything from this file */
 function pyWorkerMain(){
-  var post = self.postMessage.bind(self), run = null;
+  var post = self.postMessage.bind(self), run = null, trace = null;
   function msg(e){ return String((e && e.message) || e); }
   self.onmessage = function(e){
     var m = e.data || {};
@@ -1499,15 +1659,15 @@ function pyWorkerMain(){
         /* `from browser import window` gives None here: no page, and no 404 request for browser/window.py */
         self.__BRYTHON__.runPythonSource('import browser\nbrowser.window = None\n', {id:'lime_setup'});
         self.__BRYTHON__.runPythonSource(m.runner, {id:'runner'});
-        run = self.pyRun;
+        run = self.pyRun; trace = self.pyTrace;
         if (typeof run !== 'function') throw new Error('The Python runner did not start.');
-        delete self.pyRun; delete self.pyReady;
+        delete self.pyRun; delete self.pyTrace; delete self.pyReady;
         ['indexedDB', 'caches'].forEach(function(k){ try { Object.defineProperty(self, k, {value:undefined, configurable:false}); } catch(_){} });
         post({type:'ready'});
       } catch(err){ run = null; post({type:'fail', stage:'start', err:msg(err)}); }
     } else if (m.type === 'run' && run){
       var json;
-      try { json = run(m.code, m.tests || ''); }
+      try { json = m.trace && trace ? trace(m.code, m.tests || '', m.focus || '', m.files || '') : run(m.code, m.tests || '', m.files || ''); }
       catch(err){ json = JSON.stringify({out:'', error:'Python stopped unexpectedly: ' + msg(err), results:[]}); }
       post({type:'result', nonce:m.nonce, json:String(json)});
     }
@@ -1578,7 +1738,7 @@ var Py = {
     try { return await sp; }
     catch(e){ this.state = 'error'; this.err = String((e && e.message) || e); this.p = null; this.mode = null; throw e; }
   },
-  _runWorker:async function(code, tests, hd){
+  _runWorker:async function(code, tests, hd, opt){
     var self = this, w = await self._take();
     if (hd.cancelled){ self.spare = Promise.resolve(w); return pyStopped('stop'); }
     var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -1602,22 +1762,26 @@ var Py = {
       var lim = self.limitMs();
       t = setTimeout(function(){ finish(pyStopped('timeout', Math.round(lim / 1000))); }, lim);
       hd.t0 = Date.now();
-      w.postMessage({type:'run', nonce:nonce, code:String(code), tests:String(tests || '')});
+      w.postMessage({type:'run', nonce:nonce, code:String(code), tests:String(tests || ''), trace:!!(opt && opt.trace), focus:String((opt && opt.focus) || ''), files:opt && opt.files ? JSON.stringify(opt.files) : ''});
     });
   },
-  _run1:async function(code, tests, hd){
+  _run1:async function(code, tests, hd, opt){
     await this.load();
     if (hd.cancelled) return pyStopped('stop');
-    if (this.mode === 'worker') return this._runWorker(code, tests, hd);
+    if (this.mode === 'worker') return this._runWorker(code, tests, hd, opt);
     hd.t0 = Date.now();
     await sleep(20);
-    try { return JSON.parse(window.pyRun(code, tests || '')); }
+    var fj = opt && opt.files ? JSON.stringify(opt.files) : '';
+    try { return JSON.parse(opt && opt.trace && window.pyTrace ? window.pyTrace(code, tests || '', String(opt.focus || ''), fj) : window.pyRun(code, tests || '', fj)); }
     catch(e){ return {out:'', error:'Python stopped working in this page. Reload the page to restart it. (' + ((e && e.message) || e) + ')', results:[]}; }
   },
   /* hd (optional): a handle; Py sets hd.stop while the run is going and hd.t0 when it starts */
-  run:function(code, tests, hd){
+  /* opt.trace: also record a step snapshot before every line (runner.trace_code); opt.focus: a check's label to step into */
+  run:function(code, tests, hd, opt){
     var self = this; hd = hd || {};
-    var p = self.q.then(function(){ return self._run1(code, tests, hd); });
+    var rootEl = document.documentElement;
+    var p = self.q.then(function(){ rootEl.classList.add('py-run'); return self._run1(code, tests, hd, opt); });
+    p.then(function(){ rootEl.classList.remove('py-run'); }, function(){ rootEl.classList.remove('py-run'); });
     self.q = p.catch(function(){});
     return p;
   },
@@ -1659,18 +1823,378 @@ async function pyExec(code, tests, o){
   var stop = Py.mode === 'worker' ? h('button', {class:'btn small ghost stopbtn', type:'button', 'aria-label':'Stop the program', onclick:function(){ if (hd.stop) hd.stop(); else hd.cancelled = true; }}, 'STOP') : null;
   out.hidden = false; fill(out, h('span', {class:'runbar'}, txt, stop)); if (exp) exp.replaceChildren();
   var tick = setInterval(function(){ var s = hd.t0 ? Math.floor((Date.now() - hd.t0) / 1000) : 0; txt.textContent = label + (s ? ' ' + s + ' s' : ''); }, 250);
-  try { return await Py.run(code, tests, hd); }
+  try { return await Py.run(code, tests, hd, {files:o.files || null}); }
   catch(e){ pyFail(out, exp, o.retry); return null; }
   finally { clearInterval(tick); }
 }
-async function runInto(code, tests, outEl, btn, explainHost){
+
+async function runInto(code, tests, outEl, btn, explainHost, files){
   if (btn) btn.disabled = true;
-  var r = await pyExec(code, tests, {out:outEl, exp:explainHost, retry:function(){ runInto(code, tests, outEl, btn, explainHost); }});
+  var r = await pyExec(code, tests, {out:outEl, exp:explainHost, files:files, retry:function(){ runInto(code, tests, outEl, btn, explainHost, files); }});
   if (btn) btn.disabled = false;
   if (!r) return null;
   setOut(outEl, r, explainHost);
   return r;
 }
+/* ================= step-through visualiser (Lime 3.0) ================= */
+/* stepThrough(o) runs o.code with runner.trace_code and opens a full-screen stepper:
+   the code with the current line, the call stack with each frame's variables (the one that just changed is lit),
+   lists / dicts / tuples / sets drawn as boxes with arrows from every name that points at them (two names, one box:
+   aliasing you can see), and the output printed so far. o: {code, tests, focus, files, title, notes:{line:text},
+   ask:[{line, var, q}], detail (a failed check's "Expected X, got Y.")}.
+   GUESS mode turns any step-through into a predict-then-step puzzle: before a line runs you say what it will change. */
+function fixFiles(x){
+  var f = x && x.files;
+  if (!f) return null;
+  if (typeof f === 'string') return (CONTENT.fixtures && CONTENT.fixtures[f]) || null;
+  return f;
+}
+var StepCtl = null;
+function stepRepr(e, heap, seen){
+  if (!e) return '';
+  if (e[0] === 'v') return e[1];
+  if (e[0] === 'fn') return '<function ' + e[1] + '>';
+  var o = heap[String(e[1])];
+  if (!o) return '...';
+  seen = seen || {};
+  if (seen[e[1]]) return o[0] === 'dict' ? '{...}' : '[...]';
+  seen[e[1]] = 1;
+  var t = o[0], items = o[1], more = o[2] > items.length ? ', ...' : '', out;
+  if (t === 'dict') out = '{' + items.map(function(kv){ return stepRepr(kv[0], heap, seen) + ': ' + stepRepr(kv[1], heap, seen); }).join(', ') + more + '}';
+  else {
+    var inner = items.map(function(x){ return stepRepr(x, heap, seen); }).join(', ') + more;
+    if (t === 'list') out = '[' + inner + ']';
+    else if (t === 'tuple') out = '(' + inner + (items.length === 1 ? ',' : '') + ')';
+    else if (t === 'set') out = items.length ? '{' + inner + '}' : 'set()';
+    else out = 'frozenset({' + inner + '})';
+  }
+  delete seen[e[1]];
+  return out;
+}
+function guessSame(given, want){
+  function n(s){ return String(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, '').replace(/"/g, "'"); }
+  var g = n(given), w = n(want);
+  if (g === w) return true;
+  if (/^'.*'$/.test(w) && g === w.slice(1, -1)) return true;   /* a string typed without its quotes */
+  return false;
+}
+async function stepThrough(o){
+  var m = $('#modal'), app = $('#app'), prev = document.activeElement, closed = false;
+  var hd = {};
+  function close(){
+    if (closed) return; closed = true; StepCtl = null; clearInterval(playT);
+    if (hd.stop) hd.stop();
+    m.hidden = true; m.classList.remove('stp-on'); m.replaceChildren(); document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('resize', arrowsSoon);
+    if (app){ app.inert = false; app.removeAttribute('aria-hidden'); }
+    if (prev && prev.isConnected && prev.focus) prev.focus({preventScroll:true});
+  }
+  var closeBtn = h('button', {class:'btn small ghost', type:'button', 'aria-label':'Close the step-through', onclick:close}, 'CLOSE');
+  var title = h('h2', {id:'stp-title'}, 'STEP THROUGH');
+  var body = h('div', {class:'stp-body'}, h('p', {class:'stp-wait'}, 'Running your code one line at a time...'));
+  var shell = h('div', {class:'stp', role:'dialog', 'aria-modal':'true', 'aria-labelledby':'stp-title'},
+    h('div', {class:'stp-hd'}, title, o.title ? h('span', {class:'sub'}, o.title) : null, h('span', {class:'sp'}), closeBtn), body);
+  fill(m, shell); m.classList.add('stp-on'); m.hidden = false;
+  if (app){ app.inert = true; app.setAttribute('aria-hidden', 'true'); }
+  closeBtn.focus();
+  var playT = null;
+  function onKey(e){
+    if (closed) return;
+    var typing = isTyping(e.target);
+    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if (typing){ e.target.blur(); return; } close(); return; }
+    if (e.key === 'Tab'){
+      var f = Array.prototype.filter.call(m.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea,select,[tabindex]:not([tabindex="-1"])'), function(x){ return x.getClientRects().length > 0; });
+      if (!f.length){ e.preventDefault(); return; }
+      var i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && (i < 0 || i === f.length - 1)){ e.preventDefault(); f[0].focus(); }
+      return;
+    }
+    if (typing || !StepCtl) return;
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'j'){ e.preventDefault(); e.stopPropagation(); StepCtl.go(1); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'k'){ e.preventDefault(); e.stopPropagation(); StepCtl.go(-1); }
+    else if (k === 'Home'){ e.preventDefault(); StepCtl.to(0); }
+    else if (k === 'End'){ e.preventDefault(); StepCtl.to(1e9); }
+    else if (k === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); StepCtl.play(); }
+  }
+  document.addEventListener('keydown', onKey, true);
+
+  var r;
+  try {
+    await Py.load();
+    r = await Py.run(o.code, o.tests || '', hd, {trace:true, focus:o.focus || '', files:o.files || null});
+  } catch(e){
+    if (closed) return;
+    fill(body, h('div', {class:'explain'}, h('b', null, 'NIT EXPLAINS'), fmt('Python did not load, so I cannot step through this code right now. Check the connection and try again.')));
+    return;
+  }
+  if (closed) return;
+  hd = {};
+  var steps = (r && r.steps) || [];
+  if (r && r.stopped){
+    fill(body, h('div', {class:'explain'}, h('b', null, 'NIT EXPLAINS'), fmt(r.stopped === 'stop' ? 'You stopped it.' : 'Stepping through records every line, so a long-running program can hit the time limit. Try it with smaller numbers.')));
+    return;
+  }
+  if (!steps.length){
+    fill(body, h('pre', {class:'out'}, r.error ? h('span', {class:'err'}, r.error) : (r.out || '(no output)')),
+      r.error ? explainBox(r.error, r) : null,
+      h('div', {class:'explain note'}, h('b', null, 'NIT EXPLAINS'), fmt(r.error && !r.traced ? 'The code has a syntax error, so Python never ran a single line. Fix the line above first.' : 'There were no lines to step through.')));
+    return;
+  }
+  var lines = String(o.code).replace(/\r\n/g, '\n').split('\n');
+  var notes = o.notes || {}, asks = (o.ask || []).map(function(a){ return {line:a.line, v:a['var'], q:a.q, done:false}; });
+  var i = 0, guess = false, score = {right:0, all:0}, pending = null;   /* pending: a question that must be answered before the step shows */
+
+  /* ---- layout ---- */
+  var codeList = h('ol', {class:'stp-code', 'aria-label':'Your code'});
+  lines.forEach(function(t, n){ codeList.append(h('li', {'data-line':String(n + 1)}, h('span', {class:'ln', 'aria-hidden':'true'}, String(n + 1)), h('code', null, t || ' '))); });
+  var segBar = h('div', {class:'stp-seg'});
+  var noteBox = h('div', {class:'stp-note', 'aria-live':'polite'});
+  var framesBox = h('div', {class:'stp-frames'});
+  var heapBox = h('div', {class:'stp-heap'});
+  var outBox = h('pre', {class:'stp-out', 'aria-label':'Output so far'});
+  var arrows = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  arrows.setAttribute('class', 'stp-arrows'); arrows.setAttribute('aria-hidden', 'true');
+  var state = h('div', {class:'stp-state'}, arrows, noteBox,
+    h('div', {class:'stp-vars'}, h('section', null, h('h3', null, 'Variables'), framesBox),
+      h('section', {class:'stp-hsec'}, h('h3', null, 'Lists, dicts, tuples and sets'), heapBox)),
+    h('section', null, h('h3', null, 'Output so far'), outBox));
+  var pos = h('span', {class:'stp-pos'});
+  var range = h('input', {type:'range', min:'0', max:String(steps.length - 1), value:'0', 'aria-label':'Step'});
+  range.addEventListener('input', function(){ to(+range.value); });
+  function b(label, aria, fn, cls){ return h('button', {class:'btn small ' + (cls || 'ghost'), type:'button', 'aria-label':aria, onclick:fn}, label); }
+  var bFirst = b('|<', 'First step', function(){ to(0); });
+  var bBack = b('< BACK', 'Back one step', function(){ go(-1); });
+  var bNext = b('NEXT >', 'Next step', function(){ go(1); }, '');
+  var bLast = b('>|', 'Last step', function(){ to(1e9); });
+  var bPlay = b('PLAY', 'Play the steps', function(){ play(); });
+  var bGuess = h('button', {class:'btn small ghost', type:'button', 'aria-pressed':'false', title:'Before each line runs, say what it will change', onclick:function(){
+    guess = !guess; bGuess.setAttribute('aria-pressed', String(guess)); bGuess.textContent = guess ? 'GUESS: ON' : 'GUESS';
+    if (guess) toast('Guess mode: before a line runs, say what it will change. Your score shows at the bottom.', 'STEP THROUGH', 'ok');
+    render();
+  }}, 'GUESS');
+  var ctl = h('div', {class:'stp-ctl'}, h('div', {class:'row'}, bFirst, bBack, bNext, bLast, bPlay, bGuess), h('div', {class:'row stp-scrub'}, range, pos));
+  fill(body, h('div', {class:'stp-main'}, h('div', {class:'stp-left'}, segBar, h('div', {class:'stp-codewrap'}, codeList)), state), ctl);
+  bNext.focus();
+
+  function frameKey(st, k){ var f = st.f[k]; return f ? f[0] + '#' + k : ''; }
+  function changedIn(a, bb){
+    /* names whose value differs between step a and step bb, in the frame that is current in bb */
+    var out = {}, k = bb.f.length - 1, fb = bb.f[k];
+    if (!fb) return out;
+    var fa = a && a.f[k] && frameKey(a, k) === frameKey(bb, k) ? a.f[k] : null;
+    Object.keys(fb[2]).forEach(function(n){
+      var now = stepRepr(fb[2][n], bb.h), was = fa && fa[2][n] ? stepRepr(fa[2][n], a.h) : null;
+      if (was === null) out[n] = 'new'; else if (was !== now) out[n] = 'chg';
+    });
+    return out;
+  }
+  function valueEl(e, heap, hide){
+    if (hide) return h('span', {class:'stp-v hid'}, '?');
+    if (e[0] === 'r'){
+      var ob = heap[String(e[1])];
+      return h('span', {class:'stp-ref', 'data-ref':String(e[1]), title:stepRepr(e, heap)}, (ob ? ob[0] : 'object') + ' #' + e[1]);
+    }
+    if (e[0] === 'fn') return h('span', {class:'stp-v fn'}, 'function ' + e[1]);
+    return h('span', {class:'stp-v'}, e[1]);
+  }
+  function render(){
+    var st = steps[i], pv = steps[i - 1] || null, heap = st.h || {};
+    range.value = String(i);
+    pos.textContent = 'Step ' + (i + 1) + ' of ' + steps.length + (st.l ? ' · line ' + st.l : '') + (guess ? ' · guesses ' + score.right + '/' + score.all : '');
+    bBack.disabled = bFirst.disabled = i === 0; bNext.disabled = bLast.disabled = i === steps.length - 1;
+    var seg = st.s === 'check';
+    segBar.textContent = seg ? 'Inside the check: ' + (o.focus || '') : 'Your program';
+    segBar.classList.toggle('chk', seg);
+    /* code: the line about to run */
+    Array.prototype.forEach.call(codeList.children, function(li){
+      var n = +li.getAttribute('data-line');
+      li.classList.toggle('cur', n === st.l);
+      li.classList.toggle('was', !!pv && n === pv.l && n !== st.l);
+      if (n === st.l) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+    var curLi = codeList.querySelector('li.cur');
+    if (curLi){ var wrap = codeList.parentNode, top = curLi.offsetTop - wrap.clientHeight / 3; if (curLi.offsetTop < wrap.scrollTop + 8 || curLi.offsetTop > wrap.scrollTop + wrap.clientHeight - 30) wrap.scrollTo({top:Math.max(0, top), behavior:'smooth'}); }
+    /* the question that gates this step, if any */
+    var hideVar = pending && pending.at === i ? pending.v : null;
+    /* variables, current frame on top */
+    var ch = changedIn(pv, st);
+    framesBox.replaceChildren();
+    var names = {};
+    for (var k = st.f.length - 1; k >= 0; k--){
+      var f = st.f[k], cur = k === st.f.length - 1;
+      var rows = Object.keys(f[2]).map(function(n){
+        var e = f[2][n];
+        if (e[0] === 'r'){ (names[e[1]] = names[e[1]] || []).push(n); }
+        return h('div', {class:'stp-row' + (cur && ch[n] ? ' ' + ch[n] : '')}, h('span', {class:'stp-n'}, n), valueEl(e, heap, cur && n === hideVar));
+      });
+      framesBox.append(h('div', {class:'stp-frame' + (cur ? ' cur' : '')},
+        h('div', {class:'stp-fh'}, cur ? h('span', {class:'pip', 'aria-hidden':'true'}) : null,
+          f[0] === '<module>' ? 'Your program' : f[0] + '()', h('span', {class:'sub'}, f[1] ? ' line ' + f[1] : '')),
+        rows.length ? rows : h('p', {class:'sub stp-empty'}, 'No names yet.')));
+    }
+    /* objects */
+    heapBox.replaceChildren();
+    var ids = Object.keys(heap).sort(function(a, bb){ return +a - +bb; });
+    var pvHeap = pv ? pv.h || {} : {};
+    ids.forEach(function(id){
+      var ob = heap[id]; if (!ob) return;
+      var changed = pv && pvHeap[id] && JSON.stringify(pvHeap[id]) !== JSON.stringify(ob);
+      var cells;
+      if (ob[0] === 'dict') cells = ob[1].map(function(kv){ return h('div', {class:'stp-kv'}, h('span', {class:'stp-k'}, stepRepr(kv[0], heap)), valueEl(kv[1], heap)); });
+      else cells = ob[1].map(function(x, j){ return h('div', {class:'stp-cell'}, h('span', {class:'stp-ix'}, ob[0] === 'set' || ob[0] === 'frozenset' ? '' : String(j)), valueEl(x, heap)); });
+      if (ob[2] > ob[1].length) cells.push(h('div', {class:'stp-cell more'}, '+' + (ob[2] - ob[1].length)));
+      var who = names[id] || [];
+      heapBox.append(h('div', {class:'stp-obj' + (changed ? ' chg' : '') + (who.length > 1 ? ' shared' : ''), 'data-obj':id},
+        h('div', {class:'stp-oh'}, ob[0] + ' #' + id, who.length ? h('span', {class:'sub'}, ' · ' + (who.length > 1 ? who.join(' and ') + ' share this one ' + ob[0] : who[0])) : null),
+        h('div', {class:'stp-cells ' + (ob[0] === 'dict' ? 'dict' : '')}, cells.length ? cells : h('span', {class:'sub'}, 'empty'))));
+    });
+    heapBox.parentNode.hidden = !ids.length;
+    /* output so far, with what this step printed lit */
+    var all = r.out || '', upto = st.o || 0, from = pv ? (pv.o || 0) : 0;
+    fill(outBox, all.slice(0, Math.min(from, upto)), upto > from ? h('mark', null, all.slice(from, upto)) : null);
+    if (!upto) fill(outBox, h('span', {class:'sub'}, 'Nothing printed yet.'));
+    /* NIT's note for this step */
+    var bits = [];
+    if (pending && pending.at === i) bits.push(askBox());
+    if (st.ret) bits.push(h('p', null, h('strong', null, (st.f[st.f.length - 1] || [''])[0] + '() returns '), h('code', null, stepRepr(st.ret, st.rh || {})), '.'));
+    if (st.end) bits.push(h('p', null, 'The ', h('code', null, 'for'), ' loop on line ' + st.l + ' has no more items, so it ends.'));
+    if (!seg && notes[String(st.l)] && !st.end && !st.ret) bits.push(nitBox(notes[String(st.l)]));
+    if (st.done) bits.push(h('p', null, h('strong', null, 'Finished. '), 'This is what your program left behind.'));
+    if (st.err) bits.push(h('div', null, h('p', null, h('strong', null, 'Line ' + st.l + ' raised an error:')), h('pre', {class:'out'}, h('span', {class:'err'}, r.error || '')), r.error ? explainBox(r.error, r) : null));
+    if (seg && i === steps.length - 1 && o.detail) bits.push(h('p', null, h('strong', null, 'The check said: '), o.detail, ' Step back to find the line where the value went wrong.'));
+    if (i === steps.length - 1 && (r.notes || []).length) bits.push(h('p', {class:'sub'}, r.notes.join(' ')));
+    fill(noteBox, bits.length ? bits : h('p', {class:'sub'}, st.l ? 'Line ' + st.l + ' is next. The lit name is the one that changed.' : ''));
+    noteBox.hidden = !bits.length && !st.l;
+    arrowsSoon();
+  }
+  /* arrows from each name that points at a list/dict/... to its box */
+  var arrT = 0;
+  function arrowsSoon(){ cancelAnimationFrame(arrT); arrT = requestAnimationFrame(drawArrows); }
+  function drawArrows(){
+    while (arrows.firstChild) arrows.removeChild(arrows.firstChild);
+    var box = state.getBoundingClientRect(), sx = state.scrollLeft, sy = state.scrollTop;
+    var wide = box.width >= 560;
+    state.classList.toggle('stp-wide', wide);
+    box = state.getBoundingClientRect();
+    arrows.setAttribute('width', String(state.scrollWidth)); arrows.setAttribute('height', String(state.scrollHeight));
+    Array.prototype.forEach.call(state.querySelectorAll('.stp-frames .stp-ref, .stp-heap .stp-ref'), function(ref){
+      var ob = heapBox.querySelector('[data-obj="' + ref.getAttribute('data-ref') + '"]');
+      if (!ob) return;
+      var a = ref.getBoundingClientRect(), t = ob.getBoundingClientRect();
+      var x1 = a.right - box.left + sx, y1 = a.top + a.height / 2 - box.top + sy;
+      var x2 = t.left - box.left + sx, y2 = t.top + 12 - box.top + sy;
+      if (!wide || x2 < x1){ x1 = a.left + Math.min(24, a.width / 2) - box.left + sx; y1 = a.bottom - box.top + sy; x2 = t.left + 18 - box.left + sx; y2 = t.top - box.top + sy; }
+      var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      var dx = Math.max(30, Math.abs(x2 - x1) / 2);
+      p.setAttribute('d', wide && x2 > x1 ? 'M' + x1 + ',' + y1 + ' C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2
+        : 'M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 + 30) + ' ' + x2 + ',' + (y2 - 30) + ' ' + x2 + ',' + y2);
+      arrows.appendChild(p);
+      var hd2 = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      hd2.setAttribute('cx', x2); hd2.setAttribute('cy', y2); hd2.setAttribute('r', '3.5'); arrows.appendChild(hd2);
+    });
+  }
+  window.addEventListener('resize', arrowsSoon);
+  state.addEventListener('scroll', arrowsSoon, {passive:true});
+
+  /* ---- guessing ---- */
+  function askBox(){
+    var q = pending, inp = h('input', {type:'text', class:'namebox', spellcheck:'false', autocapitalize:'off', autocomplete:'off', 'aria-label':q.q});
+    var fb = h('p', {class:'sub', 'aria-live':'polite'});
+    function submit(){
+      if (!inp.value.trim()){ fb.textContent = 'Type a value first, as Python would show it.'; return; }
+      var ok = guessSame(inp.value, q.want);
+      score.all++; if (ok){ score.right++; Snd.right(); } else Snd.wrong();
+      var at = q.at; pending = null; if (q.ask) q.ask.done = true;
+      render();
+      fill(noteBox, h('div', {class:'stp-ans ' + (ok ? 'ok' : 'no')}, h('strong', null, ok ? 'Right. ' : 'Not quite. '), h('code', null, q.v), ' is ', h('code', null, q.want), '.'), noteBox.childNodes.length ? Array.prototype.slice.call(noteBox.childNodes) : null);
+      bNext.focus();
+      if (at !== i) render();
+    }
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); submit(); } });
+    setTimeout(function(){ inp.focus(); }, 30);
+    return h('div', {class:'stp-ask'}, h('p', null, h('strong', null, 'Predict: '), fmt(q.q)),
+      h('div', {class:'row'}, inp, h('button', {class:'btn small', type:'button', onclick:submit}, 'ANSWER'),
+        h('button', {class:'btn small ghost', type:'button', onclick:function(){ pending = null; render(); }}, 'SKIP')), fb);
+  }
+  function gate(j){
+    /* a walkthrough question for the step we are about to show, or a GUESS-mode question about what changes */
+    var st = steps[j];
+    for (var a = 0; a < asks.length; a++){
+      var q = asks[a];
+      if (!q.done && st.l === q.line && st.s !== 'check'){
+        var f = st.f[st.f.length - 1], e = f && f[2][q.v];
+        if (e){ q.done = true; return {at:j, v:q.v, want:stepRepr(e, st.h || {}), q:q.q, ask:q}; }
+      }
+    }
+    if (guess && j > 0){
+      var c = changedIn(steps[j - 1], st), n = Object.keys(c)[0];
+      if (n){ var f2 = st.f[st.f.length - 1]; return {at:j, v:n, want:stepRepr(f2[2][n], st.h || {}), q:'Line ' + steps[j - 1].l + ' just ran. What is `' + n + '` now?'}; }
+    }
+    return null;
+  }
+  function to(j){
+    j = Math.max(0, Math.min(steps.length - 1, j));
+    if (pending && pending.at === i && j > i) return;   /* answer (or skip) first */
+    if (j === i + 1){ var g = gate(j); if (g) pending = g; }
+    i = j; render();
+  }
+  function go(d){ stopPlay(); to(i + d); }
+  function stopPlay(){ if (playT){ clearInterval(playT); playT = null; bPlay.textContent = 'PLAY'; } }
+  function play(){
+    if (playT){ stopPlay(); return; }
+    if (i === steps.length - 1) to(0);
+    bPlay.textContent = 'PAUSE';
+    playT = setInterval(function(){ if (closed){ stopPlay(); return; } if (pending && pending.at === i){ stopPlay(); return; } if (i >= steps.length - 1){ stopPlay(); return; } to(i + 1); }, 700);
+  }
+  StepCtl = {go:go, to:function(j){ stopPlay(); to(j); }, play:play, close:close, steps:steps, pos:function(){ return i; },
+    pad:function(act){
+      if (isTyping(document.activeElement)) return false;
+      if (act === 'right' || act === 'r1'){ go(1); return true; }
+      if (act === 'left' || act === 'l1'){ go(-1); return true; }
+      if (act === 'x'){ play(); return true; }
+      return false;
+    }};
+  var g0 = gate(0); if (g0) pending = g0;
+  render();
+}
+window.__limeStep = function(){ return StepCtl; };   /* test hook */
+/* a STEP button for a code box: steps through whatever is in the editor now */
+function stepBtn(getCode, o){
+  return h('button', {class:'btn small ghost stepbtn', type:'button', title:'Run it one line at a time and watch the variables', onclick:function(){
+    stepThrough(Object.assign({code:getCode()}, o || {}));
+  }}, 'STEP');
+}
+/* a guided walkthrough block: the code, and a START button that opens the stepper with NIT's notes and questions */
+function walkBlock(b){
+  var n = Object.keys(b.notes || {}).length, q = (b.ask || []).length;
+  return h('div', {class:'walk'},
+    h('div', {class:'hd'}, h('span', {class:'tag'}, 'WALKTHROUGH'), h('h3', {class:'ext'}, b.title)),
+    codeView(b.x),
+    h('div', {class:'bar2'}, h('button', {class:'btn small', type:'button', onclick:function(){
+      stepThrough({code:b.x, files:fixFiles(b), title:b.title, notes:b.notes, ask:b.ask});
+    }}, 'START THE WALKTHROUGH'), h('span', {class:'sub'}, n + ' note' + (n === 1 ? '' : 's') + (q ? ', ' + q + ' question' + (q === 1 ? '' : 's') + ' on the way' : ''))));
+}
+/* a worked example: the problem, then each step of the solution revealed in turn */
+function workedBlock(b){
+  var shown = 0, list = h('ol', {class:'wk-steps'}), nextBtn, done = h('div', {hidden:true});
+  function reveal(){
+    var s = b.steps[shown]; shown++;
+    list.append(h('li', {class:'wk-step'}, h('p', null, fmt(s.why)), codeView(s.code)));
+    if (shown >= b.steps.length){
+      nextBtn.hidden = true; done.hidden = false;
+      fill(done, h('p', {class:'sub'}, 'That is the whole solution. Run it, step through it, or send it to the bench and change it.'), codeCell(s.code, fixFiles(b)));
+    } else nextBtn.textContent = 'NEXT STEP (' + (shown + 1) + ' OF ' + b.steps.length + ')';
+    var last = list.lastChild; if (last && last.scrollIntoView) last.scrollIntoView({block:'nearest', behavior:'smooth'});
+  }
+  nextBtn = h('button', {class:'btn small', type:'button', onclick:reveal}, 'FIRST STEP (1 OF ' + b.steps.length + ')');
+  return h('div', {class:'worked'},
+    h('div', {class:'hd'}, h('span', {class:'tag'}, 'WORKED EXAMPLE'), h('h3', {class:'ext'}, b.title)),
+    h('div', {class:'pr'}, rich(b.x, false), h('p', {class:'sub'}, 'Before each step, think what you would do next. Then reveal it.')),
+    list, h('div', {class:'bar2'}, nextBtn), done);
+}
+
 
 /* ================= editor ================= */
 /* editor prefs: keys 'auto' (show the key row when any pointer is coarse), 'on' or 'off'. Stored in localStorage 'lime.editor'.
@@ -1934,23 +2458,42 @@ function editor(o){
 window.__limeEd = {prefs:editorPrefs, flushDrafts:flushDrafts, drafts:function(){ return drafts; }, enterIndent:enterIndent};   /* test hooks */
 var benchRef = null;
 /* sendToBench(src): see the workbench region */
-function codeCell(src){
+function codeCell(src, files){
   var out = h('pre', {class:'out', hidden:true, 'aria-live':'polite'}), exp = h('div');
   var ed = editor({value:src, label:'Example code', onRun:function(){ run.click(); }});
-  var run = h('button', {class:'btn small', onclick:function(){ runInto(ed.value, '', out, run, exp); }}, 'RUN');
+  var run = h('button', {class:'btn small', onclick:function(){ runInto(ed.value, '', out, run, exp, files); }}, 'RUN');
   var reset = h('button', {class:'btn small ghost', onclick:function(){ ed.value = src; out.hidden = true; exp.replaceChildren(); }}, 'RESET');
   var tb = h('button', {class:'btn small ghost tobench', onclick:function(){ sendToBench(ed.value); }}, 'TO BENCH');
-  return h('div', {class:'cell'}, ed.el, h('div', {class:'bar2'}, run, reset, h('span', {class:'sp'}), tb), out, exp);
+  return h('div', {class:'cell'}, ed.el, h('div', {class:'bar2'}, run, stepBtn(function(){ return ed.value; }, {files:files, title:'Example code'}), reset, h('span', {class:'sp'}), files ? filesBtn(files) : null, tb), out, exp);
 }
 
 /* ================= lesson blocks ================= */
 var NOTE_LABEL = {model:'MENTAL MODEL', trap:'WATCH OUT', tip:'TIP'};
+/* the practice folder a code box runs on (The Conveyor Works): a button that lists its files and opens any of them */
+function filesBtn(files){
+  if (!files || !Object.keys(files).length) return null;
+  return h('button', {class:'btn small ghost', type:'button', title:'The practice folder this code runs on', onclick:function(){ showFiles(files); }}, 'FILES');
+}
+function showFiles(files){
+  var names = Object.keys(files || {}).sort();
+  var view = h('pre', {class:'json', tabindex:'0', hidden:true});
+  var list = h('ul', {class:'filelist'}, names.map(function(n){
+    var dir = /\/$/.test(n);
+    return h('li', null, dir ? h('span', {class:'sub'}, n + ' (empty folder)') : h('button', {class:'linkish', type:'button', onclick:function(){ view.hidden = false; view.textContent = files[n] || '(empty file)'; }}, n),
+      dir ? null : h('span', {class:'sub'}, ' ' + String(files[n] || '').length + ' characters'));
+  }));
+  ask({title:'PRACTICE FOLDER', wide:true, ok:'Close', cancel:false, text:h('div', null,
+    h('p', null, 'This code runs on a small practice folder kept inside Lime, never on your device. Every run starts from these files again, so nothing you write or delete here is kept.'),
+    list, view)});
+}
 function renderBlocks(L){
   var wrap = h('div', {class:'prose'});
   L.blocks.forEach(function(b){
     if (b.t === 'h') wrap.append(h('h3', null, b.x));
     else if (b.t === 'p') paras(b.x).forEach(function(n){ wrap.append(n); });
-    else if (b.t === 'code') wrap.append(codeCell(b.x));
+    else if (b.t === 'code') wrap.append(codeCell(b.x, fixFiles(b)));
+    else if (b.t === 'walk') wrap.append(walkBlock(b));
+    else if (b.t === 'worked') wrap.append(workedBlock(b));
     else if (b.t === 'note' && b.k === 'deep') wrap.append(h('details', {class:'note deep'}, h('summary', null, h('span', {class:'nl'}, 'GOING DEEPER'), h('span', {class:'sub'}, ' optional, not needed for the exercises')), rich(b.x, true)));
     else if (b.t === 'note') wrap.append(h('div', {class:'note ' + b.k}, h('span', {class:'nl'}, NOTE_LABEL[b.k]), paras(b.x)));
   });
@@ -2015,7 +2558,7 @@ function firstLines(ex){
 }
 var IS_ERR = /^[A-Z]\w*(Error|Exception|Exit|Interrupt)\b/;
 function exercise(ex, opts){
-  var key = opts.key, dk = opts.draftKey || key;
+  var key = opts.key, dk = opts.draftKey || key, files = fixFiles(ex);
   var hs = helpGet(key);
   var attempts = hs.n, hinted = !!hs.h, level = hs.lv, peeked = hs.lv >= 3;
   function keepHelp(){ helpPut(key, {h:hinted, lv:level, n:attempts}); }
@@ -2050,7 +2593,8 @@ function exercise(ex, opts){
   }
   async function check(){
     chk.disabled = runBtn.disabled = true; sum.textContent = '';
-    var r = await pyExec(ed.value, ex.tests, {out:out, exp:exp, label:'Checking', retry:check});
+    var code = ed.value;
+    var r = await pyExec(code, ex.tests, {out:out, exp:exp, label:'Checking', retry:check, files:files});
     chk.disabled = runBtn.disabled = false;
     if (!r) return;
     /* an attempt counts only once Python really ran the code (not a failed load, not STOP) */
@@ -2060,6 +2604,7 @@ function exercise(ex, opts){
     if (r.error){
       res.hidden = true;
       sum.textContent = r.stopped === 'stop' ? 'Stopped. No checks ran.' : 'The code stopped with ' + (r.etype || 'an error') + (r.eline ? ' on line ' + r.eline : '') + ', so no checks ran.';
+      if (!r.stopped && r.eline) sum.append(' ', h('button', {class:'btn small ghost stepbtn', type:'button', onclick:function(){ stepThrough({code:code, files:files, title:ex.title}); }}, 'STEP THROUGH TO THE ERROR'));
       if (r.stopped !== 'stop') Snd.wrong(); return;
     }
     res.hidden = false;
@@ -2071,14 +2616,17 @@ function exercise(ex, opts){
         h('span', {class:'lb'}, h('span', {class:'ed-sr'}, x.ok ? 'Passed: ' : 'Failed: '), x.label,
           (!x.ok && x.hint) ? h('span', {class:'why'}, fmt(x.hint)) : null,
           det ? h('code', {class:'det'}, det) : null,
-          det && IS_ERR.test(det) ? explainBox(det) : null)));
+          det && IS_ERR.test(det) ? explainBox(det) : null,
+          !x.ok && x.label !== 'checker' ? h('button', {class:'btn small ghost stepbtn', type:'button', title:'Watch your code run inside this check, line by line', onclick:function(){
+            stepThrough({code:code, tests:ex.tests, focus:x.label, files:files, detail:det, title:ex.title});
+          }}, 'STEP THROUGH') : null)));
     });
     var tot = r.results.length;
     sum.textContent = good + ' of ' + tot + ' check' + (tot === 1 ? '' : 's') + ' passed.' + (all ? ' Solved.' : '');
     if (all) solved(); else { Snd.wrong(); res.append(h('li', null, nitBox(nitLine('wrong')))); }
   }
   function solved(){
-    Snd.right();
+    Snd.right(); logoCheer();
     peeked = peeked || level >= 3;
     var r2 = opts.onSolve ? opts.onSolve(attempts, peeked || level >= 2, hinted, level) : null;
     var first = !rec;
@@ -2089,7 +2637,7 @@ function exercise(ex, opts){
     winBox.hidden = false;
     fill(winBox, h('b', null, 'SOLVED'), h('span', {class:'how'}, howLine(attempts, level, hinted) + (first ? '' : ' (Solved before.)')), nitBox(line));
   }
-  runBtn = h('button', {class:'btn small ghost', onclick:function(){ runInto(ed.value, '', out, runBtn, exp).then(function(r){ if (r) showOut(r); }); res.hidden = true; sum.textContent = ''; }}, 'RUN');
+  runBtn = h('button', {class:'btn small ghost', onclick:function(){ runInto(ed.value, '', out, runBtn, exp, files).then(function(r){ if (r) showOut(r); }); res.hidden = true; sum.textContent = ''; }}, 'RUN');
   chk = h('button', {class:'btn small', onclick:check}, 'CHECK');
   /* help ladder: HINT (tap to toggle, hold to peek) -> FIRST LINES -> SOLUTION (confirmed).
      A hold counts as a peek only if the hint was visible >= 350 ms and the finger did not move (a scroll that starts on HINT is not a peek). */
@@ -2144,7 +2692,9 @@ function exercise(ex, opts){
   /* narrow screens: CHECK, RUN, HINT, then MORE reveals FIRST LINES / SOLUTION / RESET */
   var exid = 'ex-' + key.replace(/[^a-z0-9]/gi, '-');
   var extra = h('span', {class:'exmore', id:exid + '-more'}, more, solBtn, h('span', {class:'sp'}), resetBtn);
-  var bar = h('div', {class:'bar2'}, chk, runBtn, hintBtn);
+  var bar = h('div', {class:'bar2'}, chk, runBtn, stepBtn(function(){ return ed.value; }, {files:files, title:ex.title}), hintBtn);
+  var fbtn = files ? filesBtn(files) : null;
+  if (fbtn) extra.insertBefore(fbtn, extra.firstChild);
   var moreBtn = h('button', {class:'btn small ghost moretg', 'aria-expanded':'false', 'aria-controls':exid + '-more', onclick:function(){
     var o = !bar.classList.contains('open'); bar.classList.toggle('open', o); moreBtn.setAttribute('aria-expanded', String(o)); moreBtn.textContent = o ? 'LESS' : 'MORE';
   }}, 'MORE');
@@ -2224,7 +2774,7 @@ function predict(p, key, L, title){
         res.trap ? h('p', null, fmt(res.trap)) :
         h('p', null, 'Trace it line by line: work out the value of each part, then write exactly what print shows. Then try again.'));
   }
-  function unlockRun(){ runIt.hidden = false; }
+  function unlockRun(){ runIt.hidden = false; stepIt.hidden = false; }
   var chk = h('button', {class:'btn small', onclick:function(){
     if (!ta.value.trim()){ fb.hidden = false; fb.className = 'fb no'; fill(fb, h('p', null, 'Type your prediction first: exactly what the code prints.')); return; }
     tries++;
@@ -2247,12 +2797,14 @@ function predict(p, key, L, title){
     show(false, true); unlockRun();
   }}, 'SHOW ANSWER');
   var out = h('pre', {class:'out', hidden:true});
-  var runIt = h('button', {class:'btn small ghost', hidden:true, onclick:function(){ runInto(p.code, '', out, runIt); }}, 'RUN IT');
+  var pf = fixFiles(p);
+  var runIt = h('button', {class:'btn small ghost', hidden:true, onclick:function(){ runInto(p.code, '', out, runIt, null, pf); }}, 'RUN IT');
+  var stepIt = h('button', {class:'btn small ghost stepbtn', hidden:true, type:'button', title:'Watch it run, line by line', onclick:function(){ stepThrough({code:p.code, files:pf, title:'What does this print?'}); }}, 'STEP IT');
   var cur = S.pred[key];
   if (cur && cur.ok){ show(true, false); unlockRun(); }
   else if (cur && cur.revealed){ fb.hidden = false; fb.className = 'fb'; fill(fb, h('p', {class:'pnote'}, 'You looked at the answer last time. Predict it again from memory: it counts once you get it right.')); }
   return h('div', {class:'pred'}, title ? h('div', {class:'hd'}, title) : null, codeView(p.code),
-    h('div', {class:'in'}, ta, h('div', {class:'row', style:'margin-top:8px'}, chk, rev, runIt)), out, fb);
+    h('div', {class:'in'}, ta, h('div', {class:'row', style:'margin-top:8px'}, chk, rev, runIt, stepIt, pf ? filesBtn(pf) : null)), out, fb);
 }
 
 /* Parsons: tap lines into order; decoys are refused before running, then the assembled program is run against the tests */
@@ -2330,7 +2882,7 @@ function parsons(L, pz){
     }
     var code = ans.map(function(a){ return a.t; }).join('\n') + '\n';
     chk.disabled = true; tries++;
-    var r = await pyExec(code, pz.tests, {out:out, exp:exp, label:'Checking', retry:function(){ chk.click(); }});
+    var r = await pyExec(code, pz.tests, {out:out, exp:exp, label:'Checking', retry:function(){ chk.click(); }, files:fixFiles(pz)});
     chk.disabled = false;
     if (!r) return;
     if (r.out || r.error) setOut(out, r, exp); else { out.hidden = true; exp.replaceChildren(); }
@@ -2440,7 +2992,7 @@ function shade(hex, f){
 /* the sky follows the .art band (var(--code-bg)) in both themes, so no lighter box floats in the strip */
 function skyRect(svg, W, H){ var r = rect(svg, 0, 0, W, H, '#101a0a'); r.setAttribute('style', 'fill:var(--sky)'); r.setAttribute('class', 'sky'); return r; }
 function drawRows(svg, rows, colors, ox, oy){ rows.forEach(function(row, y){ for (var x = 0; x < row.length; x++){ var c = colors[row[x]]; if (c) rect(svg, ox + x, oy + y, 1, 1, c); } }); }
-var SPR_COL = {k:'#0B0F07', b:'#B08A3A', B:'#F2D27A', s:'#7D8A96', S:'#C9D3DC', w:'#F2EBD0', W:'#FFFFFF', n:'#2A2F22', r:'#D9493E', R:'#F08A7E', y:'#FFD75E', g:'#4E8F12', G:'#8BD122', d:'#7A5B2E', D:'#A8814A', m:'#6B6F66', c:'#5C7FA8', C:'#9EC1E8'};
+var SPR_COL = {k:'#0B0F07', b:'#B08A3A', B:'#F2D27A', s:'#7D8A96', S:'#C9D3DC', w:'#F2EBD0', W:'#FFFFFF', n:'#2A2F22', r:'#D9493E', R:'#F08A7E', y:'#FFD75E', g:'#4E8F12', G:'#8BD122', d:'#7A5B2E', D:'#A8814A', m:'#6B6F66', c:'#5C7FA8', C:'#9EC1E8', t:'#2BB5A0', T:'#7FE0CF', Y:'#FFF3B0'};
 var SCENE_SPRITES = {
   /* lesson 1: the fare box that added every coin twice */
   py01: ['......yy........','......yy........','...kkkkkkkkkk...','...kbbbkkbbbk...','...kbBBBBBBbk...','...kbBwwwwBbk...','...kbBwnnwBbk...','...kbBwwwwBbk...','...kbbbbbbbbk...','...kkkkkkkkkk...','.......kk.......','.....kkkkkk.....'],
@@ -2458,6 +3010,27 @@ var SCENE_SPRITES = {
   py07: ['...kk..kk..kk...','..kwwk.kCCkkwwk.','.kwwwwwwwwwwwwk.','.kwnnnnwwwwwwwk.','.kwwwwwwwwwwwwk.','kkkkkkkkkkkkkkkk','kddddddddddddddk','kdddddkBBkdddddk','kdddddkwwkdddddk','kdddddkkkkdddddk','kddddddddddddddk','kkkkkkkkkkkkkkkk'],
   /* lesson 8: the smudged log */
   py08: ['................','kkkkkkkkkkkkkkkk','kwwwwwwkkwwwwwwk','kwnnnnwkkwnnnwwk','kwwwwwwkkwwwwwwk','kwnnnwwkkwnmmmnk','kwwwwwwkkwmnnmmk','kwnnnnwkkwnmmmwk','kwwwwwwkkwwwwwwk','kkkkkkkkkkkkkkkk','.kddddddddddddk.','................'],
+  /* The Conveyor Works: one per lesson, and its own opener and ending (looked up as tid + ':' + key first) */
+  /* the intake: a folder of parcels */
+  au01: ['................','..kkkkk.........','.kDDDDDk........','.kDDDDDDkkkkkkk.','.kBBBBBBBBBBBBk.','.kBwwwwwwwwwwBk.','.kBwnnnnnnnwwBk.','.kBwwwwwwwwwwBk.','.kBwnnnnnwwwwBk.','.kBBBBBBBBBBBBk.','.kDDDDDDDDDDDDk.','.kkkkkkkkkkkkkk.'],
+  /* the chute room: three brass mouths */
+  au02: ['kkkkkkkkkkkkkkkk','kwnwkkwnnwkkwnwk','kkkkkkkkkkkkkkkk','.kbbk.kbbk.kbbk.','.kBbk.kBbk.kBbk.','.kBbk.kBbk.kBbk.','.kbbk.kbbk.kbbk.','..kk...kk...kk..','................','.kddk......kddk.','kDDDDk....kDDDDk','kkkkkkkkkkkkkkkk'],
+  /* the weighbridge label */
+  au03: ['..........kk....','.........k..k...','..kkkkkkkk..k...','.kwwwwwwwwk.k...','kwnnwnwnnwwk....','kwwwwwwwwwwwk...','kwnnnwwnnwwwwk..','kwwwwwwwwwwwwwk.','kwrrwwwwwnnnnwk.','kwwwwwwwwwwwwk..','.kkkkkkkkkkkk...','................'],
+  /* the stamp room: a certificate */
+  au04: ['..kkkkkkkkkkk...','..kwwwwwwwwwk...','..kwnnnnnnnwk...','..kwwwwwwwwwk...','..kwnnnnnwwwk...','..kwnnnnnnnwk...','..kwwwwwwwwwk...','..kwwwwwwrrrk...','..kwnnnwrRRrr...','..kwwwwwrRRrr...','..kkkkkkkrrr....','................'],
+  /* Mrs Pell's crate */
+  au05: ['................','...wwwwwww......','...wnnnnnw......','..kkkkkkkkkkkk..','..kDDDDDDDDDDk..','..kDkkDkDDkDDk..','..kDkDkkDkDkDk..','..kDDDDDDDDDDk..','..kddddddddddk..','..kDDDDDDDDDDk..','..kddddddddddk..','..kkkkkkkkkkkk..'],
+  /* Wren's timetable clock */
+  au06: ['....kkkkkkk.....','...kwwwnwwwk....','..kwwwwnwwwwk...','..kwwwwnwwwwk...','..knwwwnnnwnk...','..kwwwwwwwwwk...','..kwwwwnwwwwk...','...kwwwwwwwk....','....kkkkkkk.....','......kk........','.kkkkkkkkkkkkk..','.krrrrrrrrrrrk..'],
+  /* the training loft's cards */
+  au07: ['................','......kkkkkkkkk.','......kwwwwwwwk.','...kkkkkkkkkkwk.','...kwwwwwwwwkwk.','kkkkkkkkkkkkwkk.','kwwwwwwwwwwkwk..','kwnnnnnnwwwkkk..','kwwwwwwwwwwk....','kwnnnnwwwwwk....','kwwwwwwwwwwk....','kkkkkkkkkkkk....'],
+  /* the night sweeper's lantern */
+  au08: ['......kk........','.....k..k.......','....kkkkkk......','....kyyyyk......','...kyYyyyyk.....','...kyyyyyyk.....','...kyyyyyyk.....','....kyyyyk......','....kkkkkk......','.........d...ddd','.........d..dddd','kkkkkkkkkkkkkkkk'],
+  /* the Rota Loom, idle */
+  'auto:opener': ['kkkkkkkkkkkkkkkk','kddddddddddddddk','kd.s.s.s.s.s.sdk','kd.s.s.s.s.s.sdk','kd.s.s.s.s.s.sdk','kdmmmmmmmmmmmmdk','kd.s.s.s.s.s.sdk','kd.s.s.s.s.s.sdk','kddddddddddddddd','kd............dk','kd...kbbbbk...dk','kk...kkkkkk...kk'],
+  /* the Rota Loom, weaving */
+  'auto:ending': ['kkkkkkkkkkkkkkkk','kddddddddddddddk','kdtytytytytytydk','kdytytytytytytdk','kdtytytytytytydk','kdmmmmmmmmmmmmdk','kdTtTtTtTtTtTtdk','kdtTtTtTtTtTtTdk','kddddddddddddddd','kd....kbbbbk..dk','kd....kBBBBk..dk','kk....kkkkkk..kk'],
   /* the opener: the station clock, stuck at 06:00 */
   opener: ['....bbbbbbb.....','...bwwwnwwwb....','..bwwwwnwwwwb...','.bwwwwwnwwwwwb..','.bnwwwwnwwwwnb..','.bwwwwwnwwwwwb..','.bwwwwwnwwwwwb..','.bwwwwwnwwwwwb..','..bwwwwwwwwwb...','...bwwwnwwwb....','....bbbbbbb.....','......kbbk......'],
   /* the ending: the tram moving, every window lit */
@@ -2473,7 +3046,7 @@ function sceneArt(tid, key, pct){
   skyRect(svg, W, H);
   var seed = strHash(tid);
   for (var i = 0; i < 22; i++){ var sh = cellHash(seed, i, 99); rect(svg, sh % W, (sh >>> 8) % 14, 1, 1, '#4a5a3a'); }
-  var roof = shade(t.accent, -0.55), far = shade(t.accent, -0.68), lit = 0, wins = 0, spr = SCENE_SPRITES[key];
+  var roof = shade(t.accent, -0.55), far = shade(t.accent, -0.68), lit = 0, wins = 0, spr = SCENE_SPRITES[tid + ':' + key] || SCENE_SPRITES[key];
   var x = 2, k = 0;
   while (x < W - 4){
     var hb = cellHash(seed, k, 7), bw = 6 + (hb % 8), bh = 10 + ((hb >>> 4) % 20);
@@ -2687,6 +3260,7 @@ function lessonView(L){
     c.jobs.map(function(j){ var k = K(L, 'job', j.id); return task(jobExercise(L, j), k, j.title, function(){ return !!S.done[k]; }); }));
   if (c.teach) addAll(main, sec('explain', 'EXPLAIN IT'), task(teachBack(L), L.id + ':teach', 'Explain it in your own words', function(){ return teachOk(L.id); }));
   if (c.terms.length) addAll(main, h('h2', {class:'sec'}, 'FILED IN NIT\'S INDEX'), h('div', {class:'card tight'}, c.terms.map(function(t){ return termRow(t); })));
+  if (L.cheat && L.cheat.length) addAll(main, h('h2', {class:'sec'}, 'CHEAT SHEET'), cheatCard(L, false));
   addAll(main, h('h2', {class:'sec'}, 'MY NOTES'), notes);
   var ls = lessonsOf(L.track), idx = ls.indexOf(L), nx = ls[idx + 1], pv = ls[idx - 1], nxBtn = null;
   if (nx){ nxBtn = h('a', {class:'btn', href:'#lesson-' + nx.id}); headRefs.next = {L:nx, el:nxBtn}; }
@@ -2899,7 +3473,7 @@ function benchPanel(compact){
   }}, h('div', {class:'card tight', style:'margin-bottom:10px'}, h('b', {class:'h-pix', style:'font-size:10px'}, 'WORKBENCH'),
       h('p', {class:'sub', style:'margin:4px 0 0'}, compact ? 'Try ideas while you read. TO BENCH on any example copies it here.' : 'A free editor for experiments. Save what works: snippets sync with your progress. Ctrl+S saves.')),
     stat,
-    h('div', {class:'cell'}, ed.el, h('div', {class:'bar2'}, run, h('span', {class:'sp'}), clear), out, exp),
+    h('div', {class:'cell'}, ed.el, h('div', {class:'bar2'}, run, stepBtn(function(){ return ed.value; }, {title:'Workbench'}), h('span', {class:'sp'}), clear), out, exp),
     h('div', {class:'row'}, name, saveBtn, saveAsBtn), tools, head, list);
   return root;
 }
@@ -2958,9 +3532,10 @@ function parseRoute(){
   var hsh = decodeURIComponent((location.hash || '#home').slice(1));
   var pre = [['lesson-', 'lesson', LBY], ['d-', 'district', TBY], ['exam-', 'exam', DIST], ['story-', 'story', DIST], ['ending-', 'ending', DIST], ['archive-', 'archive', DIST]];
   for (var i = 0; i < pre.length; i++){ var p = pre[i]; if (hsh.indexOf(p[0]) === 0 && p[2][hsh.slice(p[0].length)]) return {name:p[1], arg:hsh.slice(p[0].length)}; }
-  return {name:['home', 'map', 'cards', 'index', 'bench', 'me', 'redo'].indexOf(hsh) >= 0 ? hsh : 'home', arg:null};
+  return {name:['home', 'map', 'cards', 'index', 'bench', 'me', 'redo', 'quiz'].indexOf(hsh) >= 0 ? hsh : 'home', arg:null};
 }
 function chrome(){
+  document.documentElement.classList.toggle('lg-sync', !!syncing);
   var chips = $('#chips'), ae = document.activeElement, chipFocus = ae && chips.contains(ae) ? ae.getAttribute('aria-label') || ae.textContent : null;
   chips.replaceChildren();
   if (S.set.showXp){
@@ -3059,6 +3634,7 @@ function buildView(){
     case 'bench': return h('div', {class:'benchpage'}, h('h1', {class:'title'}, 'WORKBENCH'), benchPanel(false));
     case 'me': return meView();
     case 'redo': return redoView();
+    case 'quiz': return quizView();
   }
   return homeView();
 }
@@ -3107,6 +3683,104 @@ function redoNext(){
 var REDO_KEEP_MS = 12 * 3600000;
 function redoAt(){ try { var o = JSON.parse(LS.get('lime.redoAt') || '{}'); return isObj(o) ? o : {}; } catch(e){ return {}; } }
 function setRedoAt(k, v){ var m = redoAt(); if (v) m[k] = v; else delete m[k]; LS.set('lime.redoAt', JSON.stringify(m)); }
+/* ---- checkpoint quiz (3.0): mixed questions from every open lesson, interleaved, so old ideas stay in reach.
+   Predict-the-output and read-the-machine items, older lessons weighted up, at most 3 from any one lesson. ---- */
+var QZ = null;
+function quizPool(){
+  var pool = [];
+  LESSONS.forEach(function(L, li){
+    if (!unlocked(L) || !S.read[L.id]) return;
+    L.predict.forEach(function(p, i){ pool.push({L:L, li:li, key:L.id + ':' + (p.id || 'p' + i), item:p}); });
+    (cityOf(L).read || []).forEach(function(r){ pool.push({L:L, li:li, key:K(L, 'read', r.id), item:r}); });
+  });
+  return pool;
+}
+function quizDue(){
+  var opened = LESSONS.filter(function(L){ return unlocked(L) && S.read[L.id]; }).length;
+  if (opened < 2) return '';
+  var last = 0; for (var k in S.quiz) last = Math.max(last, numOf(S.quiz[k].t));
+  if (last && Date.now() - last < 4 * 86400000) return '';
+  return '8 mixed questions from ' + opened + ' lessons, about 10 minutes. Mixing topics is harder, and it sticks better.';
+}
+function quizNew(){
+  var pool = quizPool(), byL = {};
+  pool.forEach(function(x){ (byL[x.L.id] = byL[x.L.id] || []).push(x); });
+  var ids = Object.keys(byL);
+  if (!ids.length) return null;
+  var newest = Math.max.apply(null, pool.map(function(x){ return x.li; }));
+  /* each lesson gets a weight: older lessons more (they are the ones being forgotten); none more than 3 questions */
+  var picked = [], count = {}, tries = 0;
+  while (picked.length < Math.min(8, pool.length) && tries++ < 500){
+    var w = ids.map(function(id){ var L = byL[id][0]; return (count[id] || 0) >= 3 ? 0 : 1 + (newest - L.li); });
+    var tot = w.reduce(function(a, b){ return a + b; }, 0); if (!tot) break;
+    var r = Math.random() * tot, j = 0; while (r > w[j]){ r -= w[j]; j++; }
+    var id = ids[j], left = byL[id].filter(function(x){ return picked.indexOf(x) < 0; });
+    if (!left.length){ count[id] = 3; continue; }
+    picked.push(pick(left)); count[id] = (count[id] || 0) + 1;
+  }
+  /* interleave: no two questions from the same lesson in a row where it can be avoided */
+  picked = shuffle(picked);
+  for (var a = 1; a < picked.length; a++) if (picked[a].L === picked[a - 1].L){
+    for (var b2 = a + 1; b2 < picked.length; b2++) if (picked[b2].L !== picked[a - 1].L){ var t = picked[a]; picked[a] = picked[b2]; picked[b2] = t; break; }
+  }
+  return {id:'q' + Date.now().toString(36), qs:picked, i:0, answers:[], done:false};
+}
+function quizView(){
+  var wrap = h('div', null, h('h1', {class:'title'}, 'CHECKPOINT QUIZ'));
+  if (!QZ || QZ.done && QZ.seenEnd){
+    var pool = quizPool();
+    if (pool.length < 4){ wrap.append(h('div', {class:'card'}, nitBox('Open two lessons first. A checkpoint mixes questions from all of them.'), h('a', {class:'btn', href:'#home'}, 'HOME'))); return wrap; }
+    var past = Object.keys(S.quiz).map(function(k){ return S.quiz[k]; }).sort(function(a, b){ return b.t - a.t; }).slice(0, 5);
+    wrap.append(h('div', {class:'card'},
+      nitBox('Eight questions, mixed from every lesson you have opened, older ones more often. You will not be told which lesson a question is from until you answer: working that out is part of the practice.'),
+      past.length ? h('div', {class:'sub'}, 'Past checkpoints: ' + past.map(function(q){ return fmtDate(keyOf(new Date(q.t))) + ' ' + q.ok + '/' + q.n; }).join(' · ')) : null,
+      h('div', {class:'row', style:'margin-top:10px'}, h('button', {class:'btn', type:'button', onclick:function(){ QZ = quizNew(); rerender(); }}, 'START'))));
+    return wrap;
+  }
+  if (QZ.done){
+    var ok = QZ.answers.filter(function(a){ return a && a.ok; }).length;
+    QZ.seenEnd = true;
+    var miss = QZ.qs.filter(function(q, i){ return !(QZ.answers[i] && QZ.answers[i].ok); });
+    wrap.append(h('div', {class:'card'},
+      h('h2', {class:'h-pix'}, ok + ' OF ' + QZ.qs.length + ' RIGHT'),
+      nitBox(ok === QZ.qs.length ? 'All of them. I have filed that under facts I enjoy.' : ok >= QZ.qs.length * 0.75 ? 'Good. The misses below are the most useful part: each one is a lesson worth a second look.' : 'Mixed questions are hard on purpose. Look at the misses, then try another checkpoint in a few days.'),
+      miss.length ? h('div', null, h('p', {class:'sub'}, 'Worth a second look:'), miss.map(function(q){ return h('div', {class:'mission'}, h('div', {class:'t'}, h('b', null, q.L.n + '. ' + q.L.title), h('span', {class:'sub'}, q.item.title || 'Predict the output')), h('a', {class:'btn small ghost', href:'#lesson-' + q.L.id}, 'OPEN')); })) : null,
+      h('div', {class:'row', style:'margin-top:10px'}, h('button', {class:'btn', type:'button', onclick:function(){ QZ = quizNew(); rerender(); }}, 'ANOTHER'), h('a', {class:'btn ghost', href:'#home'}, 'HOME'))));
+    return wrap;
+  }
+  var q = QZ.qs[QZ.i], a = QZ.answers[QZ.i];
+  var ta = h('textarea', {rows:3, spellcheck:'false', autocapitalize:'off', autocorrect:'off', autocomplete:'off', 'aria-label':'What does this print?', placeholder:'Exact output, line by line'});
+  var fb = h('div', {class:'fb', hidden:!a, role:'status', 'aria-live':'polite'});
+  var files = fixFiles(q.item);
+  function showFb(res){
+    fb.hidden = false; fb.className = 'fb ' + (res.ok ? 'ok' : 'no');
+    fill(fb, h('strong', null, res.ok ? 'Correct.' : 'Not this time. It prints:'), res.ok ? null : h('pre', null, q.item.ans),
+      h('p', null, fmt(q.item.why)), h('p', {class:'sub'}, 'From lesson ' + q.L.n + ': ' + q.L.title + '.'),
+      h('div', {class:'row'}, h('button', {class:'btn small', type:'button', onclick:function(){ QZ.i++; if (QZ.i >= QZ.qs.length){ QZ.done = true; finishQuiz(); } rerender(); }}, QZ.i === QZ.qs.length - 1 ? 'SEE THE RESULT' : 'NEXT'),
+        h('button', {class:'btn small ghost stepbtn', type:'button', onclick:function(){ stepThrough({code:q.item.code, files:files, title:'Checkpoint question'}); }}, 'STEP IT')));
+  }
+  var chk = h('button', {class:'btn small', type:'button', onclick:function(){
+    if (QZ.answers[QZ.i]) return;
+    if (!ta.value.trim()){ fb.hidden = false; fb.className = 'fb no'; fill(fb, h('p', null, 'Type your prediction first.')); return; }
+    var res = predCheck(ta.value, q.item.ans, q.item.traps);
+    QZ.answers[QZ.i] = {ok:res.ok};
+    if (res.ok){ Snd.right(); if (!predDone(q.key)){ S.pred[q.key] = {ok:true, t:Date.now(), n:1}; save(); afterProgress(q.L); } } else Snd.wrong();
+    chk.disabled = true; ta.readOnly = true; showFb(res);
+  }}, 'CHECK');
+  ta.addEventListener('keydown', function(e){ if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); chk.click(); } });
+  if (a){ chk.disabled = true; ta.readOnly = true; showFb(a); }
+  wrap.append(h('div', {class:'bar', style:'margin:0 0 10px', role:'progressbar', 'aria-valuemin':'0', 'aria-valuemax':String(QZ.qs.length), 'aria-valuenow':String(QZ.i), 'aria-label':'Checkpoint progress'}, h('i', {style:'width:' + Math.round(100 * QZ.i / QZ.qs.length) + '%'})),
+    h('div', {class:'pred'}, h('div', {class:'hd'}, 'QUESTION ' + (QZ.i + 1) + ' OF ' + QZ.qs.length + (q.item.title ? ': ' + q.item.title.toUpperCase() : ': WHAT DOES THIS PRINT?')),
+      codeView(q.item.code), h('div', {class:'in'}, ta, h('div', {class:'row', style:'margin-top:8px'}, chk, files ? filesBtn(files) : null)), fb));
+  return wrap;
+}
+function finishQuiz(){
+  var ok = QZ.answers.filter(function(a){ return a && a.ok; }).length, ls = {};
+  QZ.qs.forEach(function(q){ ls[q.L.id] = 1; });
+  S.quiz[QZ.id] = {t:Date.now(), n:QZ.qs.length, ok:ok, ls:Object.keys(ls).join(',')};
+  save();
+  if (ok === QZ.qs.length) logoCheer();
+}
 function redoView(){
   var it = redoPick();
   var name = S.set.cityMode ? 'ODD JOB' : 'RE-DO';
@@ -3153,7 +3827,7 @@ function homeView(){
     : storyTid ? h('a', {class:'btn', href:'#story-' + storyTid.id}, 'BEGIN: ARRIVE IN CALX (2 MIN)')
     : nl ? h('a', {class:'btn', href:'#lesson-' + nl.id, onclick:resumeFlag(nl)}, (lp(nl).started ? 'CONTINUE: ' : 'START: ') + nl.n + '. ' + nl.title.toUpperCase())
     : h('a', {class:'btn', href:'#d-' + tid}, 'TO THE DISTRICT');
-  var hook = endTid ? 'The ' + TBY[endTid.id].boss + ' runs again. Something in the Quarter has changed.' : nl && !storyTid ? cityOf(nl).opener : '';
+  var hook = endTid ? 'The ' + TBY[endTid.id].boss + ' runs again. Something in the ' + TBY[endTid.id].district.replace(/^The /, '') + ' has changed.' : nl && !storyTid ? cityOf(nl).opener : '';
   wrap.append(h('div', {class:'card calx'},
     h('a', {class:'art', href:'#map', 'aria-label':'Open the map of Calx'}, sceneArt(tid, 'home', pct)),
     h('div', {class:'row', style:'justify-content:space-between;margin-bottom:6px'}, h('h2', {class:'h-pix'}, 'CALX: ' + tt.district.toUpperCase()), h('span', {class:'lit'}, trackRestored(tid) ? 'RESTORED' : Math.round(100 * pct) + '% LIT')),
@@ -3180,13 +3854,18 @@ function homeView(){
   if (storyTid) mission('', 'Begin: arrive in Calx (2 min)', 'A short story with one program to run. Then lesson 1.', h('a', {class:'btn small', href:'#story-' + storyTid.id}, 'BEGIN'));
   var nlp = nl ? lp(nl) : null;
   if (nl) mission(nlp.started ? 'part' : '', (nlp.started ? 'Continue: ' : 'Start: ') + nl.n + '. ' + nl.title, TBY[nl.track].district + ' · ' + lpLine(nl, nlp), h('a', {class:'btn small', href:'#lesson-' + nl.id, onclick:resumeFlag(nl)}, nlp.started ? 'CONTINUE' : 'START'));
-  else mission('on', 'Every open lesson is complete', trackRestored('py') ? 'The Workshop Quarter is restored. Side quests, reviews and re-dos keep it sharp.' : 'Try the district exam, the side quests, or your reviews.', h('a', {class:'btn small', href:'#d-py'}, 'DISTRICT'));
+  else {
+    var lastT = TRACKS.filter(function(t){ var ls = lessonsOf(t.id); return ls.length && unlocked(ls[0]); }).pop() || TBY.py;
+    mission('on', 'Every open lesson is complete', trackRestored(lastT.id) ? lastT.district + ' is restored. Side quests, reviews and re-dos keep it sharp.' : 'Try the district exam, the side quests, or your reviews.', h('a', {class:'btn small', href:'#d-' + lastT.id}, 'DISTRICT'));
+  }
   if (!nCards) mission('', 'No cards yet', 'A lesson\'s flashcards join your reviews when the lesson is 60% done.', null);
   else mission((due + nw) ? '' : 'on', (due + nw) ? 'Review ' + due + ' due and ' + nw + ' new cards' : 'All cards reviewed', plan.note || ((due + nw) ? 'Short, spaced reviews beat long cramming.' : 'Come back tomorrow.'), (due + nw) ? h('a', {class:'btn small', href:'#cards'}, 'REVIEW') : null);
   var rd = redoPick(), rnx = rd ? 0 : redoNext();
   if (rd) mission('', (S.set.cityMode ? 'Odd job: ' : 'Re-do: ') + rd.ex.title, 'Last solved ' + daysAgo(rd.last) + '. Solve it again from a blank page.', h('a', {class:'btn small ghost', href:'#redo'}, 'RE-DO'));
   else if (rnx) mission('on', 'No re-dos due', 'The next one comes back on ' + fmtDay(dayOfMs(rnx)) + '.', null);
   else mission('', 'Re-dos', 'Solved exercises come back here after 3 days, to solve again from a blank page.', null);
+  var qz = quizDue();
+  if (qz) mission('', 'Checkpoint quiz', qz, h('a', {class:'btn small ghost', href:'#quiz'}, 'TAKE IT'));
   wrap.append(m);
   var cplan = (G.plan || []).filter(function(p){ return p.date >= keyOf(); }).slice(0, 4);
   if (cplan.length) wrap.append(h('div', {class:'card'}, h('h2', {class:'h-pix'}, 'PLANNED IN CITRUS'),
@@ -3377,8 +4056,10 @@ function mapView(){
   return wrap;
 }
 
+var STORY_ITEMS = {py:[['Inspection Stamp', 'stamp'], ['Bench Key', 'key']], auto:[['Works Pass', 'stamp'], ['Loom Shuttle', 'shuttle']]};
 function storyItems(tid){
-  var its = [['Inspection Stamp', 'Pass the district exam.', examPassed(tid), 'stamp'], ['Bench Key', 'Repair the ' + TBY[tid].boss + '.', trackRestored(tid), 'key']];
+  var nm = STORY_ITEMS[tid] || [['Inspection Stamp', 'stamp'], ['Repair Key', 'key']];
+  var its = [[nm[0][0], 'Pass the district exam.', examPassed(tid), nm[0][1]], [nm[1][0], 'Repair the ' + TBY[tid].boss + '.', trackRestored(tid), nm[1][1]]];
   return h('div', {class:'items', 'aria-label':'Story items'}, its.map(function(it){
     return h('div', {class:'it' + (it[2] ? '' : ' off')}, itemArt(it[3], it[2], 28),
       h('span', null, h('b', null, it[0]), h('span', {class:'sub', style:'display:block;font-size:13px'}, it[2] ? 'Earned.' : it[1])));
@@ -3401,7 +4082,8 @@ function districtView(tid){
   var list = h('div', {class:'card'}, h('h2', {class:'h-pix'}, 'LESSONS'));
   ls.forEach(function(L){
     var p = lp(L), open = unlocked(L), hook = cityOf(L).opener;
-    list.append(h(open ? 'a' : 'div', {class:'mission', href:open ? '#lesson-' + L.id : null, style:'text-decoration:none'},
+    var nl0 = nextLesson();
+    list.append(h(open ? 'a' : 'div', {class:'mission' + (nl0 && nl0.id === L.id ? ' now' : ''), href:open ? '#lesson-' + L.id : null, style:'text-decoration:none'},
       h('span', {class:'tick' + (p.done ? ' on' : !open ? ' lock' : p.started ? ' part' : '')}, p.done ? 'OK' : !open ? '--' : ''),
       h('div', {class:'t'}, h('b', null, L.n + '. ' + L.title), hook ? h('span', {class:'lsub'}, fmt(hook)) : null,
         h('span', {class:'sub'}, open ? Math.round(100 * p.pct) + '% · ' + lpLine(L, p) : 'Opens at 60% of the lesson before')),
@@ -3745,6 +4427,9 @@ function cardsView(){
     plan.note ? nitBox(plan.note) : null,
     (due + nw) ? h('button', {class:'btn', onclick:function(){ startReview(); rerender(); }}, 'START REVIEW') : (list.length ? h('p', null, 'All caught up. Come back tomorrow.') : h('a', {class:'btn', href:'#map'}, 'GO TO THE LESSONS')),
     list.length ? h('label', {class:'sub', style:'display:flex;gap:8px;align-items:center;margin-top:12px'}, spaceBox, 'After flipping, Space rates Good') : null));
+  if (quizPool().length >= 4) wrap.append(h('div', {class:'card tight'}, h('b', null, 'Checkpoint quiz'),
+    h('div', {class:'sub'}, 'Eight predict-the-output questions mixed from every lesson you have opened. ' + (quizDue() ? 'One is due.' : 'Take one any time.')),
+    h('div', {class:'row', style:'margin-top:8px'}, h('a', {class:'btn small ghost', href:'#quiz'}, 'CHECKPOINT QUIZ'))));
   var byL = {}; list.forEach(function(c){ (byL[c.lesson.id] = byL[c.lesson.id] || []).push(c); });
   var t = dayNum();
   LESSONS.forEach(function(L){
@@ -3825,7 +4510,16 @@ function indexView(){
     fill(list, shown.length ? shown.map(termRow) : h('p', {class:'sub', style:'margin:0'}, s ? 'Nothing matches.' : 'No terms filed yet. Each lesson you open files its terms here (' + TERMS.length + ' in all). Searching shows them all now.'), !s && locked && shown.length ? h('p', {class:'sub', style:'margin:10px 0 0'}, locked + ' more terms are filed as you open lessons. Searching shows them all.') : null);
   }
   q.addEventListener('input', draw); draw();
-  return h('div', null, h('h1', {class:'title'}, 'NIT\'S INDEX'), nitBox('Every term from your lessons, filed alphabetically. Precise definitions are a kindness to your future self.'), q, h('div', {style:'height:12px'}), list);
+  var sheets = LESSONS.filter(function(L){ return L.cheat && L.cheat.length && S.read[L.id]; });
+  return h('div', null, h('h1', {class:'title'}, 'NIT\'S INDEX'), nitBox('Every term from your lessons, filed alphabetically. Precise definitions are a kindness to your future self.'), q, h('div', {style:'height:12px'}), list,
+    h('h2', {class:'sec'}, 'CHEAT SHEETS'),
+    sheets.length ? sheets.map(function(L){ return cheatCard(L, true); }) : h('p', {class:'sub'}, 'Each lesson you open adds its one-page summary here.'));
+}
+/* a lesson's cheat sheet: the syntax on the left, what it does on the right */
+function cheatCard(L, folded){
+  var rows = h('table', {class:'cheat'}, h('tbody', null, L.cheat.map(function(r){ return h('tr', null, h('th', {scope:'row'}, h('code', null, r[0])), h('td', null, fmt(r[1]))); })));
+  if (!folded) return h('div', {class:'card tight cheatcard'}, rows, h('p', {class:'sub', style:'margin:8px 0 0'}, 'All your cheat sheets are in NIT\'s Index.'));
+  return h('details', {class:'card tight cheatcard'}, h('summary', null, h('b', null, (TBY[L.track] ? TBY[L.track].district + ' · ' : '') + L.n + '. ' + L.title)), rows);
 }
 
 /* ---- Me ---- */
@@ -3847,9 +4541,11 @@ function cabinetItems(){
     ['Lesson Lamp', 'Completed a whole lesson.', LESSONS.some(function(L){ return lp(L).done; }), 'lamp', 'A whole lesson mixes reading, predicting, ordering and writing. Mixed practice feels harder in the moment and holds up better a week later.'],
     ['Blank Page', 'Re-did an exercise from memory.', redo > 0, 'page', 'Solving again from a blank page is retrieval practice. Pulling an answer out of memory strengthens it more than reading it again: the testing effect.'],
     ['Quest Ribbon', 'Finished a side quest.', quests > 0, 'ribbon', 'Side quests do not say which tool to use. Choosing the tool yourself is most of real programming; the syntax is the easy part.'],
-    ['Five Ribbons', 'Finished five Workshop side quests.', quests >= 5, 'rosette', 'Five different problems with the same small toolkit. Variety teaches you to recognise which tool a new problem needs.'],
+    ['Five Ribbons', 'Finished five side quests.', quests >= 5, 'rosette', 'Five different problems with the same small toolkit. Variety teaches you to recognise which tool a new problem needs.'],
     ['Inspection Stamp', 'Passed the Workshop exam.', examPassed('py'), 'stamp', 'You passed a closed-book exam without running code: you traced programs in your head. Tracing, line by line with the values written down, is the skill behind all debugging.'],
-    ['Bench Key', 'Repaired the Bench Automaton.', trackRestored('py'), 'key', 'The boss project joined the district\'s pieces into one program. Real programs are built that way: small functions, each tested on its own, then combined.']
+    ['Bench Key', 'Repaired the Bench Automaton.', trackRestored('py'), 'key', 'The boss project joined the district\'s pieces into one program. Real programs are built that way: small functions, each tested on its own, then combined.'],
+    ['Works Pass', 'Passed the Conveyor Works exam.', examPassed('auto'), 'stamp', 'Reading a script and knowing what it will do to the files before it runs is what makes automation safe. You did it without running anything.'],
+    ['Loom Shuttle', 'Rewove the Rota Loom.', trackRestored('auto'), 'shuttle', 'A rota became a calendar file any phone can open: read, clean, convert, write. Most useful automations are that shape, and you can now point it at your own files.']
   ];
 }
 /* 12x12 cabinet sprites: k outline, 1 main, 2 light, 3 dark */
@@ -3863,6 +4559,7 @@ var ITEM_ART = {
   ribbon:  ['....kkkk....','...k1111k...','..k122221k..','..k121121k..','..k122221k..','...k1111k...','...k1kk1k...','..k11kk11k..','..k1k..k1k..','.k11k..k11k.','.kkk....kkk.','............'],
   rosette: ['...k.kk.k...','..k1k22k1k..','.k11k22k11k.','k2111111112k','.k1122221k..','k21123321k2k','.k1122221k..','k2111111112k','.k11k11k11k.','..kk1kk1kk..','...k1..1k...','...kk..kk...'],
   stamp:   ['....kkkk....','...k3333k...','...k3333k...','....k33k....','....k33k....','..kkkkkkkk..','..k111111k..','..kkkkkkkk..','.k22222222k.','.k21111112k.','.k22222222k.','.kkkkkkkkkk.'],
+  shuttle: ['............','............','.......kkkk.','...kkkk2222k','.kk2222111k.','k21111111k..','.k111111kk..','..kk11kk.3..','....kk...3..','..........3.','...........3','............'],
   key:     ['...kkkkkk...','..k122221k..','..k21kk12k..','..k21kk12k..','..k122221k..','...kk11kk...','.....k1k....','.....k1kk...','.....k111k..','.....k1kk...','.....k111k..','.....kkk....']
 };
 var ITEM_COL = {
@@ -3920,7 +4617,8 @@ function meView(){
   var cloud = Cloud.ref ? ({on:'Synced across your devices through this page.', cached:'Showing saved data. Waiting for the server.', connecting:'Connecting...', slow:'The server is slow to answer. Your progress is saved on this device.', error:'Cloud sync hit an error. Your progress is saved on this device.'}[Cloud.status] || '') : '';
   var gConn = gValid() || LS.get('lime.gconn') === '1';
   wrap.append(h('div', {class:'card'}, h('h2', {class:'h-pix'}, 'CITRUS AND DRIVE'),
-    h('p', {class:'sub'}, 'Lime follows your hub contract: it writes status.json to its Drive folder (Citrus/Learning/Tech/Programming - Lime, or My Apps/hub/lime until Citrus moves it; Lime finds it by its tag, so a move never loses it) and backs up progress to state.json there, so Citrus can see what is due and plan study time. It reads Citrus\'s plan.json for blocks planned for Lime.'),
+    h('p', {class:'sub'}, 'Lime follows your hub contract: it writes status.json to its Drive folder (Citrus/Learning/Tech/Programming - Lime, or My Apps/hub/lime until Citrus moves it; Lime finds it by its tag, so a move never loses it) and backs up progress to state.json there, so Citrus can see what is due and plan study time. It reads your shifts from Opus (shifts.json) to fit study around them, and Citrus\'s plan.json for blocks planned for Lime.'),
+    gValid() || G.shiftsAt ? h('p', null, h('strong', null, 'Shifts: '), G.shiftsNote ? G.shiftsNote + '.' : Object.keys(G.shiftDays || {}).length ? 'From Opus, ' + Object.keys(G.shiftDays).length + ' days. Today: ' + (dayLoad(keyOf()).note || 'a free day') + '.' : 'Not read yet.') : null,
     cloud ? h('p', null, h('strong', null, 'This page: '), cloud, Cloud.last ? ' Last: ' + fmtDateTime(Cloud.last) + '.' : '') : null,
     h('p', null, h('strong', null, 'Google Drive: '), G.unavailable ? 'Google sign-in cannot open in this view. It works in the installed Lime app.' : (gValid() ? 'Connected.' : gConn ? 'Tap Sync to sign in again (Google tokens last an hour).' : 'Not connected.'), G.last ? ' Last sync: ' + fmtDateTime(G.last) + '.' : ''),
     G.lastErr ? h('p', {style:'color:var(--bad)'}, G.lastErr) : null,
@@ -3974,11 +4672,28 @@ var LIME_DIR = ['My Apps', 'hub', 'lime'], CITRUS_DIR = ['My Apps', 'hub', 'citr
 var HUB_DATE = /^\d{4}-\d{2}-\d{2}$/, HUB_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 function hubDate(v){ return typeof v === 'string' && HUB_DATE.test(v) && !isNaN(new Date(v + 'T00:00:00')); }
 function hubCut(s, n){ s = String(s == null ? '' : s); if (s.length <= n) return s; var c = s.slice(0, n - 1), sp = c.lastIndexOf(' '); return (sp > n / 2 ? c.slice(0, sp) : c).replace(/[\s,:;.-]+$/, '') + '…'; }
-function appUrl(){ if (S.set.appUrl) return S.set.appUrl; var u = location.href.split('#')[0]; return /^https?:\/\//.test(u) ? u : ''; }
+/* the family's addresses on Cloudflare (claude/cloudflare-move.md): one subdomain per app on citrusgrove.dev */
+var LIME_URL = 'https://lime.citrusgrove.dev/';
+function appUrl(){
+  if (S.set.appUrl) return S.set.appUrl;
+  var u = location.href.split('#')[0].split('?')[0];
+  /* the installed app (any Pages address, or a local test server) links to itself; the claude.ai artifact links to the real site */
+  return /^https?:\/\//.test(u) && !/(^|\.)claude\.ai\//.test(u.replace(/^https?:\/\//, '')) && !/claudeusercontent|claude\.site/.test(u) ? u : LIME_URL;
+}
 function addDays(key, n){ var d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return keyOf(d); }
-function shiftOn(key){ var d = G.planDays && G.planDays[key]; return d ? (d.shift || null) : undefined; }
+function shiftOn(key){
+  var o = G.shiftDays && G.shiftDays[key];
+  if (o) return o.shift;
+  var d = G.planDays && G.planDays[key]; return d ? (d.shift || null) : undefined;
+}
+var DAYKIND = {night:{kind:'night', cap:0, slot:'free', note:'night shift: rest'}, 'first-night':{kind:'night', cap:0, slot:'free', note:'night shift: rest'},
+  postnight:{kind:'postnight', cap:15, slot:'free', note:'after a night: light reviews only'},
+  day:{kind:'day', cap:30, slot:'before', note:'shift day'}, evening:{kind:'day', cap:30, slot:'before', note:'shift day'},
+  leave:{kind:'free', cap:75, slot:'free', note:'on leave'}, off:{kind:'free', cap:75, slot:'free', note:''}};
 function dayLoad(key){
-  /* how much Lime asks for on a day, around the rota Citrus publishes (plan.json days[date].shift) */
+  /* how much Lime asks for on a day, around your rota: Opus's shifts.json (its own day kinds) first, else Citrus's plan.json */
+  var o = G.shiftDays && G.shiftDays[key];
+  if (o && DAYKIND[o.dayKind]) return Object.assign({}, DAYKIND[o.dayKind]);
   var sh = shiftOn(key), prev = shiftOn(addDays(key, -1));
   if (sh && sh.overnight === true) return {kind:'night', cap:0, slot:'free', note:'night shift: rest'};
   if (prev && prev.overnight === true) return {kind:'postnight', cap:15, slot:'free', note:'after a night: light reviews only'};
@@ -4038,7 +4753,7 @@ var G = {
   clientId:'753489712404-ra7ahu34gjl305b4ss1765idmqg7am5s.apps.googleusercontent.com',
   scope:'https://www.googleapis.com/auth/drive',
   /* the access token lives in memory only (never in localStorage, where the learner's own Python could read it) */
-  token:null, exp:0, unavailable:false, ids:{}, verified:{}, aliveAt:{}, inflight:{}, queues:{}, last:0, lastErr:'', errKind:'', plan:null, planDays:{}, planAt:0,
+  token:null, exp:0, unavailable:false, ids:{}, verified:{}, aliveAt:{}, inflight:{}, queues:{}, last:0, lastErr:'', errKind:'', plan:null, planDays:{}, planAt:0, shiftDays:{}, shiftsAt:0, shiftsNote:'',
   statusAt:0, statusH:'', statusId:'', syncedH:'', synced:false, pageToken:'', fullAt:0, heal:false, healed:0, rounds:0
 };
 try { G.ids = JSON.parse(LS.get('lime.gids') || '{}') || {}; } catch(e){}
@@ -4184,7 +4899,11 @@ async function appDir(app, oldPath, create){
       id = tagged[0].id;
       if (tagged.length > 1 && create) G.heal = true;
     } else if (create){
-      id = await ensurePath(oldPath);
+      /* a first folder goes into its area (claude/drive-layout.md): Citrus/Learning/Tech, found by the area's tag when
+         Citrus has tagged it; never a legacy My Apps path. Then it is tagged at once, so it is found by tag from now on. */
+      var area = await findArea('tech');
+      if (!area){ var learn = await findArea('learning'); area = learn ? (await ensureFolder('Tech', learn)).id : await ensurePath(['Citrus', 'Learning', 'Tech']); }
+      id = (await ensureFolder('Programming - Lime', area)).id;
       try { await tagFolder(id, app); } catch(e){ if (e.status === 401) throw e; }   /* untagged still works; Citrus tags it too */
     } else {
       id = await findPath(oldPath);
@@ -4194,6 +4913,12 @@ async function appDir(app, oldPath, create){
   });
 }
 function limeDir(){ return appDir(APP.id, LIME_DIR, true); }
+async function findArea(area){
+  var q = "mimeType='" + FOLDER_MIME + "' and trashed=false and appProperties has { key='citrusArea' and value='" + esc(area) + "' }";
+  var j = await (await gapi(DRIVE + '?q=' + encodeURIComponent(q) + '&orderBy=createdTime&pageSize=10&spaces=drive&fields=' + encodeURIComponent('files(id,createdTime)'))).json();
+  var all = (j && Array.isArray(j.files)) ? j.files.filter(function(f){ return f && f.id; }) : [];
+  all.sort(byOldest); return all[0] ? all[0].id : null;
+}
 async function findPath(names){ var id = 'root'; for (var i = 0; i < names.length; i++){ var f = await findOne(names[i], id, true); if (!f) return null; id = f.id; } return id; }
 async function sha(text){
   try { var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return Array.prototype.map.call(new Uint8Array(buf), function(b){ return b.toString(16).padStart(2, '0'); }).join('').slice(0, 40); }
@@ -4320,6 +5045,30 @@ function cleanShift(v){
     start:HUB_TIME.test(v.start || '') ? v.start : '', end:HUB_TIME.test(v.end || '') ? v.end : '', overnight:v.overnight === true};
 }
 function planReset(){ G.plan = []; G.planDays = {}; G.planAt = Date.now(); }
+/* Opus (internal id and Drive tag still `mandarin`) publishes shifts.json: {app, contract, me, days:[{date, kind, code, label,
+   start, end, overnight, dayKind}], roster, legend}. Lime reads only your own days, never the roster or names. */
+var MANDARIN_DIR = ['My Apps', 'hub', 'mandarin'];
+function cleanShiftDays(j){
+  var out = {};
+  if (!j || typeof j !== 'object' || !Array.isArray(j.days)) return null;
+  j.days.slice(0, 400).forEach(function(d){
+    if (!d || typeof d !== 'object' || !hubDate(d.date)) return;
+    var kind = typeof d.dayKind === 'string' ? d.dayKind : '';
+    var work = d.kind === 'work';
+    out[d.date] = {dayKind:kind, shift:work ? cleanShift(d) : null};
+  });
+  return out;
+}
+async function gLoadShifts(){
+  var dir = await appDir('mandarin', MANDARIN_DIR, false);
+  if (!dir){ G.shiftDays = {}; G.shiftsAt = Date.now(); G.shiftsNote = 'Opus has not shared your shifts yet'; return; }
+  var f = await findOne('shifts.json', dir, false);
+  if (!f){ G.shiftDays = {}; G.shiftsAt = Date.now(); G.shiftsNote = 'Opus has not shared your shifts yet'; return; }
+  var j;
+  try { j = await readJson(f.id); } catch(e){ G.shiftDays = {}; G.shiftsAt = Date.now(); if (e instanceof SyntaxError){ G.shiftsNote = 'Opus\'s shifts.json could not be read'; return; } throw e; }
+  var days = cleanShiftDays(j);
+  G.shiftDays = days || {}; G.shiftsAt = Date.now(); G.shiftsNote = days ? '' : 'Opus\'s shifts.json could not be read';
+}
 async function gLoadPlan(){
   var dir = await appDir('citrus', CITRUS_DIR, false);
   if (!dir) return planReset();
@@ -4340,7 +5089,7 @@ async function gLoadPlan(){
   G.planAt = Date.now();
 }
 /* HUB rule 10: one request answers "did anything Lime cares about move?" */
-var WATCH = /^(My Apps|hub|lime|citrus|Citrus|00 Hub|Tech|Learning|Programming - Lime|state\.json|status\.json|plan\.json)$/;
+var WATCH = /^(My Apps|hub|lime|citrus|mandarin|Mandarin|Citrus|00 Hub|Work|Tech|Learning|Programming - Lime|state\.json|status\.json|plan\.json|shifts\.json)$/;
 async function gToken(){ try { var j = await (await gapi('https://www.googleapis.com/drive/v3/changes/startPageToken')).json(); G.pageToken = (j && j.startPageToken) || ''; } catch(e){ G.pageToken = ''; } }
 async function quietSinceLast(){
   var known = {}; for (var k in G.ids) known[G.ids[k]] = 1; if (G.statusId) known[G.statusId] = 1;
@@ -4394,7 +5143,10 @@ async function syncAll(manual){
     try {
       if (!manual && await idleSync()){ G.last = Date.now(); G.lastErr = ''; G.errKind = ''; return; }
       var planErr = null; G.aliveAt = {};   /* a full pass re-checks that no cached folder was trashed since */
-      if (Date.now() - G.planAt > 30 * 60000 || manual || !G.pageToken) await gLoadPlan().catch(function(e){ planErr = e; if (e.message !== 'plan') planReset(); });
+      if (Date.now() - G.planAt > 30 * 60000 || manual || !G.pageToken){
+        await gLoadPlan().catch(function(e){ planErr = e; if (e.message !== 'plan') planReset(); });
+        await gLoadShifts().catch(function(e){ if (!planErr && (e.message === 'offline' || e.message === 'auth')) planErr = e; G.shiftsNote = 'Shifts from Opus could not be read this time'; });
+      }
       if (planErr && (planErr.message === 'offline' || planErr.message === 'auth')) throw planErr;
       await gSyncState(); await gPushStatus(manual);
       await gToken(); G.fullAt = Date.now();
@@ -4704,6 +5456,7 @@ function padAction(act){
   if (!KB.gp){ KB.gp = true; document.documentElement.classList.add('gp'); }
   var ae = document.activeElement, typing = isTyping(ae), card = route.name === 'cards' && R && R.queue.length && cardCtl;
   if (modalOpen()){
+    if (StepCtl && StepCtl.pad(act)) return;
     if (act === 'b'){ document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true})); return; }
     if (act === 'a'){ if (ae && $('#modal').contains(ae) && ae.click) ae.click(); else { var f = focusables()[0]; if (f) f.focus(); } return; }
     if (/^(up|down|left|right)$/.test(act)) moveFocus(act);
@@ -4766,7 +5519,7 @@ window.addEventListener('gamepadconnected', padStart);
 })();
 
 /* ================= boot ================= */
-var CITRUS_URL = 'https://amaerys.github.io/Citrus-Maxima/';
+var CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 var FROM_CITRUS = false;
 (function deepLink(){
   try {
@@ -4782,7 +5535,11 @@ var FROM_CITRUS = false;
 window.addEventListener('hashchange', onRoute);
 document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden'){ persistLocal(); cloudPush(); if (gValid()) syncAll(false); } });
 document.addEventListener('pointerdown', function(){ if (S.set.ambience && !Snd.tick) Snd.ambience(true); }, {once:true});
-document.getElementById('logo').append(pix(LIME_ART, LIME_COL, 34, ''));
+/* the logo (3.0): the city's stopped clock as a lime slice, inside code braces. Its hand ticks while Python runs,
+   the braces open while Drive syncs, and it spins once when something unlocks or a job is solved. */
+var LOGO_SVG = '<svg class="lg lg-b" viewBox="0 0 32 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="lg-br lg-bl" fill="currentColor"><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="2" y="11" width="1" height="1"/><rect x="2" y="12" width="1" height="1"/><rect x="2" y="13" width="1" height="1"/><rect x="2" y="14" width="1" height="1"/><rect x="3" y="15" width="1" height="1"/><rect x="4" y="15" width="1" height="1"/></g><g class="lg-br lg-brr" fill="currentColor"><rect x="28" y="3" width="1" height="1"/><rect x="27" y="3" width="1" height="1"/><rect x="29" y="4" width="1" height="1"/><rect x="29" y="5" width="1" height="1"/><rect x="29" y="6" width="1" height="1"/><rect x="29" y="7" width="1" height="1"/><rect x="30" y="8" width="1" height="1"/><rect x="31" y="9" width="1" height="1"/><rect x="30" y="10" width="1" height="1"/><rect x="29" y="11" width="1" height="1"/><rect x="29" y="12" width="1" height="1"/><rect x="29" y="13" width="1" height="1"/><rect x="29" y="14" width="1" height="1"/><rect x="28" y="15" width="1" height="1"/><rect x="27" y="15" width="1" height="1"/></g><rect x="6" y="9" width="1" height="1" fill="#24510a"/><rect x="6" y="10" width="1" height="1" fill="#24510a"/><rect x="7" y="6" width="1" height="1" fill="#24510a"/><rect x="7" y="7" width="1" height="1" fill="#24510a"/><rect x="7" y="8" width="1" height="1" fill="#24510a"/><rect x="7" y="9" width="1" height="1" fill="#4e8f12"/><rect x="7" y="10" width="1" height="1" fill="#4e8f12"/><rect x="7" y="11" width="1" height="1" fill="#24510a"/><rect x="7" y="12" width="1" height="1" fill="#24510a"/><rect x="7" y="13" width="1" height="1" fill="#24510a"/><rect x="8" y="4" width="1" height="1" fill="#24510a"/><rect x="8" y="5" width="1" height="1" fill="#24510a"/><rect x="8" y="6" width="1" height="1" fill="#4e8f12"/><rect x="8" y="7" width="1" height="1" fill="#4e8f12"/><rect x="8" y="8" width="1" height="1" fill="#4e8f12"/><rect x="8" y="9" width="1" height="1" fill="#8BD122"/><rect x="8" y="10" width="1" height="1" fill="#8BD122"/><rect x="8" y="11" width="1" height="1" fill="#4e8f12"/><rect x="8" y="12" width="1" height="1" fill="#4e8f12"/><rect x="8" y="13" width="1" height="1" fill="#4e8f12"/><rect x="8" y="14" width="1" height="1" fill="#24510a"/><rect x="8" y="15" width="1" height="1" fill="#24510a"/><rect x="9" y="3" width="1" height="1" fill="#24510a"/><rect x="9" y="4" width="1" height="1" fill="#4e8f12"/><rect x="9" y="5" width="1" height="1" fill="#4e8f12"/><rect x="9" y="6" width="1" height="1" fill="#8BD122"/><rect x="9" y="7" width="1" height="1" fill="#8BD122"/><rect x="9" y="8" width="1" height="1" fill="#D4EE96"/><rect x="9" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="9" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="9" y="11" width="1" height="1" fill="#D4EE96"/><rect x="9" y="12" width="1" height="1" fill="#8BD122"/><rect x="9" y="13" width="1" height="1" fill="#8BD122"/><rect x="9" y="14" width="1" height="1" fill="#4e8f12"/><rect x="9" y="15" width="1" height="1" fill="#4e8f12"/><rect x="9" y="16" width="1" height="1" fill="#24510a"/><rect x="10" y="2" width="1" height="1" fill="#24510a"/><rect x="10" y="3" width="1" height="1" fill="#4e8f12"/><rect x="10" y="4" width="1" height="1" fill="#4e8f12"/><rect x="10" y="5" width="1" height="1" fill="#8BD122"/><rect x="10" y="6" width="1" height="1" fill="#D4EE96"/><rect x="10" y="7" width="1" height="1" fill="#D4EE96"/><rect x="10" y="8" width="1" height="1" fill="#D4EE96"/><rect x="10" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="10" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="10" y="11" width="1" height="1" fill="#D4EE96"/><rect x="10" y="12" width="1" height="1" fill="#D4EE96"/><rect x="10" y="13" width="1" height="1" fill="#D4EE96"/><rect x="10" y="14" width="1" height="1" fill="#8BD122"/><rect x="10" y="15" width="1" height="1" fill="#4e8f12"/><rect x="10" y="16" width="1" height="1" fill="#4e8f12"/><rect x="10" y="17" width="1" height="1" fill="#24510a"/><rect x="11" y="2" width="1" height="1" fill="#24510a"/><rect x="11" y="3" width="1" height="1" fill="#4e8f12"/><rect x="11" y="4" width="1" height="1" fill="#8BD122"/><rect x="11" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="6" width="1" height="1" fill="#D4EE96"/><rect x="11" y="7" width="1" height="1" fill="#D4EE96"/><rect x="11" y="8" width="1" height="1" fill="#D4EE96"/><rect x="11" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="11" width="1" height="1" fill="#D4EE96"/><rect x="11" y="12" width="1" height="1" fill="#D4EE96"/><rect x="11" y="13" width="1" height="1" fill="#D4EE96"/><rect x="11" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="15" width="1" height="1" fill="#8BD122"/><rect x="11" y="16" width="1" height="1" fill="#4e8f12"/><rect x="11" y="17" width="1" height="1" fill="#24510a"/><rect x="12" y="1" width="1" height="1" fill="#24510a"/><rect x="12" y="2" width="1" height="1" fill="#4e8f12"/><rect x="12" y="3" width="1" height="1" fill="#8BD122"/><rect x="12" y="4" width="1" height="1" fill="#D4EE96"/><rect x="12" y="5" width="1" height="1" fill="#D4EE96"/><rect x="12" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="7" width="1" height="1" fill="#D4EE96"/><rect x="12" y="8" width="1" height="1" fill="#D4EE96"/><rect x="12" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="11" width="1" height="1" fill="#D4EE96"/><rect x="12" y="12" width="1" height="1" fill="#D4EE96"/><rect x="12" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="14" width="1" height="1" fill="#D4EE96"/><rect x="12" y="15" width="1" height="1" fill="#D4EE96"/><rect x="12" y="16" width="1" height="1" fill="#8BD122"/><rect x="12" y="17" width="1" height="1" fill="#4e8f12"/><rect x="12" y="18" width="1" height="1" fill="#24510a"/><rect x="13" y="1" width="1" height="1" fill="#24510a"/><rect x="13" y="2" width="1" height="1" fill="#4e8f12"/><rect x="13" y="3" width="1" height="1" fill="#8BD122"/><rect x="13" y="4" width="1" height="1" fill="#D4EE96"/><rect x="13" y="5" width="1" height="1" fill="#D4EE96"/><rect x="13" y="6" width="1" height="1" fill="#D4EE96"/><rect x="13" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="8" width="1" height="1" fill="#D4EE96"/><rect x="13" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="11" width="1" height="1" fill="#D4EE96"/><rect x="13" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="13" width="1" height="1" fill="#D4EE96"/><rect x="13" y="14" width="1" height="1" fill="#D4EE96"/><rect x="13" y="15" width="1" height="1" fill="#D4EE96"/><rect x="13" y="16" width="1" height="1" fill="#8BD122"/><rect x="13" y="17" width="1" height="1" fill="#4e8f12"/><rect x="13" y="18" width="1" height="1" fill="#24510a"/><rect x="14" y="1" width="1" height="1" fill="#24510a"/><rect x="14" y="2" width="1" height="1" fill="#4e8f12"/><rect x="14" y="3" width="1" height="1" fill="#D4EE96"/><rect x="14" y="4" width="1" height="1" fill="#D4EE96"/><rect x="14" y="5" width="1" height="1" fill="#D4EE96"/><rect x="14" y="6" width="1" height="1" fill="#D4EE96"/><rect x="14" y="7" width="1" height="1" fill="#D4EE96"/><rect x="14" y="8" width="1" height="1" fill="#F6FCE4"/><rect x="14" y="9" width="1" height="1" fill="#3f7a10"/><rect x="14" y="10" width="1" height="1" fill="#3f7a10"/><rect x="14" y="11" width="1" height="1" fill="#F6FCE4"/><rect x="14" y="12" width="1" height="1" fill="#D4EE96"/><rect x="14" y="13" width="1" height="1" fill="#D4EE96"/><rect x="14" y="14" width="1" height="1" fill="#D4EE96"/><rect x="14" y="15" width="1" height="1" fill="#D4EE96"/><rect x="14" y="16" width="1" height="1" fill="#D4EE96"/><rect x="14" y="17" width="1" height="1" fill="#4e8f12"/><rect x="14" y="18" width="1" height="1" fill="#24510a"/><rect x="15" y="0" width="1" height="1" fill="#24510a"/><rect x="15" y="1" width="1" height="1" fill="#4e8f12"/><rect x="15" y="2" width="1" height="1" fill="#8BD122"/><rect x="15" y="3" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="4" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="8" width="1" height="1" fill="#3f7a10"/><rect x="15" y="9" width="1" height="1" fill="#3f7a10"/><rect x="15" y="10" width="1" height="1" fill="#3f7a10"/><rect x="15" y="11" width="1" height="1" fill="#3f7a10"/><rect x="15" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="15" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="16" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="17" width="1" height="1" fill="#8BD122"/><rect x="15" y="18" width="1" height="1" fill="#4e8f12"/><rect x="15" y="19" width="1" height="1" fill="#24510a"/><rect x="16" y="0" width="1" height="1" fill="#24510a"/><rect x="16" y="1" width="1" height="1" fill="#4e8f12"/><rect x="16" y="2" width="1" height="1" fill="#8BD122"/><rect x="16" y="3" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="4" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="8" width="1" height="1" fill="#3f7a10"/><rect x="16" y="9" width="1" height="1" fill="#3f7a10"/><rect x="16" y="10" width="1" height="1" fill="#3f7a10"/><rect x="16" y="11" width="1" height="1" fill="#3f7a10"/><rect x="16" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="15" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="16" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="17" width="1" height="1" fill="#8BD122"/><rect x="16" y="18" width="1" height="1" fill="#4e8f12"/><rect x="16" y="19" width="1" height="1" fill="#24510a"/><rect x="17" y="1" width="1" height="1" fill="#24510a"/><rect x="17" y="2" width="1" height="1" fill="#4e8f12"/><rect x="17" y="3" width="1" height="1" fill="#D4EE96"/><rect x="17" y="4" width="1" height="1" fill="#D4EE96"/><rect x="17" y="5" width="1" height="1" fill="#D4EE96"/><rect x="17" y="6" width="1" height="1" fill="#D4EE96"/><rect x="17" y="7" width="1" height="1" fill="#D4EE96"/><rect x="17" y="8" width="1" height="1" fill="#F6FCE4"/><rect x="17" y="9" width="1" height="1" fill="#3f7a10"/><rect x="17" y="10" width="1" height="1" fill="#3f7a10"/><rect x="17" y="11" width="1" height="1" fill="#F6FCE4"/><rect x="17" y="12" width="1" height="1" fill="#D4EE96"/><rect x="17" y="13" width="1" height="1" fill="#D4EE96"/><rect x="17" y="14" width="1" height="1" fill="#D4EE96"/><rect x="17" y="15" width="1" height="1" fill="#D4EE96"/><rect x="17" y="16" width="1" height="1" fill="#D4EE96"/><rect x="17" y="17" width="1" height="1" fill="#4e8f12"/><rect x="17" y="18" width="1" height="1" fill="#24510a"/><rect x="18" y="1" width="1" height="1" fill="#24510a"/><rect x="18" y="2" width="1" height="1" fill="#4e8f12"/><rect x="18" y="3" width="1" height="1" fill="#8BD122"/><rect x="18" y="4" width="1" height="1" fill="#D4EE96"/><rect x="18" y="5" width="1" height="1" fill="#D4EE96"/><rect x="18" y="6" width="1" height="1" fill="#D4EE96"/><rect x="18" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="8" width="1" height="1" fill="#D4EE96"/><rect x="18" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="18" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="13" width="1" height="1" fill="#D4EE96"/><rect x="18" y="14" width="1" height="1" fill="#D4EE96"/><rect x="18" y="15" width="1" height="1" fill="#D4EE96"/><rect x="18" y="16" width="1" height="1" fill="#8BD122"/><rect x="18" y="17" width="1" height="1" fill="#4e8f12"/><rect x="18" y="18" width="1" height="1" fill="#24510a"/><rect x="19" y="1" width="1" height="1" fill="#24510a"/><rect x="19" y="2" width="1" height="1" fill="#4e8f12"/><rect x="19" y="3" width="1" height="1" fill="#8BD122"/><rect x="19" y="4" width="1" height="1" fill="#D4EE96"/><rect x="19" y="5" width="1" height="1" fill="#D4EE96"/><rect x="19" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="7" width="1" height="1" fill="#D4EE96"/><rect x="19" y="8" width="1" height="1" fill="#D4EE96"/><rect x="19" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="19" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="19" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="14" width="1" height="1" fill="#D4EE96"/><rect x="19" y="15" width="1" height="1" fill="#D4EE96"/><rect x="19" y="16" width="1" height="1" fill="#8BD122"/><rect x="19" y="17" width="1" height="1" fill="#4e8f12"/><rect x="19" y="18" width="1" height="1" fill="#24510a"/><rect x="20" y="2" width="1" height="1" fill="#24510a"/><rect x="20" y="3" width="1" height="1" fill="#4e8f12"/><rect x="20" y="4" width="1" height="1" fill="#8BD122"/><rect x="20" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="6" width="1" height="1" fill="#D4EE96"/><rect x="20" y="7" width="1" height="1" fill="#D4EE96"/><rect x="20" y="8" width="1" height="1" fill="#D4EE96"/><rect x="20" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="13" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="15" width="1" height="1" fill="#8BD122"/><rect x="20" y="16" width="1" height="1" fill="#4e8f12"/><rect x="20" y="17" width="1" height="1" fill="#24510a"/><rect x="21" y="2" width="1" height="1" fill="#24510a"/><rect x="21" y="3" width="1" height="1" fill="#4e8f12"/><rect x="21" y="4" width="1" height="1" fill="#4e8f12"/><rect x="21" y="5" width="1" height="1" fill="#8BD122"/><rect x="21" y="6" width="1" height="1" fill="#D4EE96"/><rect x="21" y="7" width="1" height="1" fill="#D4EE96"/><rect x="21" y="8" width="1" height="1" fill="#D4EE96"/><rect x="21" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="21" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="21" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="13" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="14" width="1" height="1" fill="#8BD122"/><rect x="21" y="15" width="1" height="1" fill="#4e8f12"/><rect x="21" y="16" width="1" height="1" fill="#4e8f12"/><rect x="21" y="17" width="1" height="1" fill="#24510a"/><rect x="22" y="3" width="1" height="1" fill="#24510a"/><rect x="22" y="4" width="1" height="1" fill="#4e8f12"/><rect x="22" y="5" width="1" height="1" fill="#4e8f12"/><rect x="22" y="6" width="1" height="1" fill="#8BD122"/><rect x="22" y="7" width="1" height="1" fill="#8BD122"/><rect x="22" y="8" width="1" height="1" fill="#D4EE96"/><rect x="22" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="22" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="22" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="22" y="12" width="1" height="1" fill="#8BD122"/><rect x="22" y="13" width="1" height="1" fill="#8BD122"/><rect x="22" y="14" width="1" height="1" fill="#4e8f12"/><rect x="22" y="15" width="1" height="1" fill="#4e8f12"/><rect x="22" y="16" width="1" height="1" fill="#24510a"/><rect x="23" y="4" width="1" height="1" fill="#24510a"/><rect x="23" y="5" width="1" height="1" fill="#24510a"/><rect x="23" y="6" width="1" height="1" fill="#4e8f12"/><rect x="23" y="7" width="1" height="1" fill="#4e8f12"/><rect x="23" y="8" width="1" height="1" fill="#4e8f12"/><rect x="23" y="9" width="1" height="1" fill="#8BD122"/><rect x="23" y="10" width="1" height="1" fill="#8BD122"/><rect x="23" y="11" width="1" height="1" fill="#4e8f12"/><rect x="23" y="12" width="1" height="1" fill="#4e8f12"/><rect x="23" y="13" width="1" height="1" fill="#4e8f12"/><rect x="23" y="14" width="1" height="1" fill="#24510a"/><rect x="23" y="15" width="1" height="1" fill="#24510a"/><rect x="24" y="6" width="1" height="1" fill="#24510a"/><rect x="24" y="7" width="1" height="1" fill="#24510a"/><rect x="24" y="8" width="1" height="1" fill="#24510a"/><rect x="24" y="9" width="1" height="1" fill="#4e8f12"/><rect x="24" y="10" width="1" height="1" fill="#4e8f12"/><rect x="24" y="11" width="1" height="1" fill="#24510a"/><rect x="24" y="12" width="1" height="1" fill="#24510a"/><rect x="24" y="13" width="1" height="1" fill="#24510a"/><rect x="25" y="9" width="1" height="1" fill="#24510a"/><rect x="25" y="10" width="1" height="1" fill="#24510a"/><g class="lg-hand" style="transform-origin:16px 10px"><rect x="15.5" y="3" width="1" height="7" fill="#17230E"/></g></svg>';
+document.getElementById('logo').innerHTML = LOGO_SVG;
+function logoCheer(){ var r = document.documentElement; r.classList.remove('lg-cheer'); void r.offsetWidth; r.classList.add('lg-cheer'); setTimeout(function(){ r.classList.remove('lg-cheer'); }, 1100); }
 applyTheme();
 EXAM = examLoad();   /* a reload resumes an exam attempt (onRoute drops it unless the page is that exam) */
 onRoute();
@@ -4797,3 +5554,4 @@ Object.assign(window.__lime, {normOut:normOut, predCheck:predCheck, predDone:pre
 window.__lime.art = {tracks:TRACKS, sceneArt:sceneArt, building:building, districtArt:districtArt, emptyArt:emptyArt, cabinetItems:cabinetItems, itemArt:itemArt, SCENE_SPRITES:SCENE_SPRITES, strHash:strHash};
 })();
 </script>
+

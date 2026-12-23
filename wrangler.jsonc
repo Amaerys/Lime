@@ -1,0 +1,9 @@
+{
+  // Lime (repo Amaerys/Lime) on Cloudflare Workers (static assets): the built site is the repo root; .assetsignore keeps the rest off it.
+  // Workers Builds deploys this repo on every push to main (no build command; deploy command: npx wrangler deploy).
+  "name": "lime",
+  "compatibility_date": "2026-12-15",
+  "assets": { "directory": "./" },
+  "workers_dev": false
+  // No routes here on purpose: the custom domain lime.citrusgrove.dev is managed in the Cloudflare dashboard.
+}

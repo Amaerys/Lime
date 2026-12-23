@@ -601,6 +601,535 @@ def _any(iterable):
     return False
 
 
+# ---------------------------------------------------------------- virtual files (Lime 3.0, The Conveyor Works)
+# Lessons about files run on a small in-memory folder tree, never on the device: open(), pathlib.Path and the
+# common os functions are swapped for versions that work on it while learner code runs, and put back after.
+# Text files only. Listings come back in alphabetical order (real Python does not promise an order).
+
+def _vnorm(p):
+    p = _str(p).replace("\\", "/")
+    out = []
+    for seg in p.split("/"):
+        if seg in ("", "."):
+            continue
+        out.append(seg)
+    return "/".join(out) or "."
+
+
+def _verr(cls, num, msg, p):
+    # one message argument (Brython's OSError(errno, msg, name) prints only the number), attributes set by hand
+    e = cls("[Errno %d] %s: %s" % (num, msg, _repr(_str(p))))
+    for k, v in (("errno", num), ("strerror", msg), ("filename", _str(p))):
+        try:
+            _setattr(e, k, v)
+        except _BaseException:
+            pass
+    return e
+
+
+class _VFS:
+    def __init__(self, files):
+        self.files = {}
+        self.dirs = _set()
+        for k, v in (files or {}).items():
+            k = _str(k)
+            if k.endswith("/"):
+                self.dirs.add(_vnorm(k))
+            else:
+                self.files[_vnorm(k)] = _str(v)
+
+    def is_dir(self, p):
+        p = _vnorm(p)
+        if p == "." or p in self.dirs:
+            return True
+        pre = p + "/"
+        for k in self.files:
+            if k.startswith(pre):
+                return True
+        for d in self.dirs:
+            if d.startswith(pre):
+                return True
+        return False
+
+    def is_file(self, p):
+        return _vnorm(p) in self.files
+
+    def exists(self, p):
+        return self.is_file(p) or self.is_dir(p)
+
+    def children(self, p):
+        p = _vnorm(p)
+        if not self.is_dir(p):
+            raise _verr(FileNotFoundError, 2, "No such file or directory", p) if not self.is_file(p) else _verr(NotADirectoryError, 20, "Not a directory", p)
+        pre = "" if p == "." else p + "/"
+        names = _set()
+        for k in _list(self.files) + _list(self.dirs):
+            if k.startswith(pre) and k != p:
+                rest = k[_len(pre):]
+                if rest:
+                    names.add(rest.split("/")[0])
+        return _sorted(names)
+
+    def parent_ok(self, p):
+        p = _vnorm(p)
+        if "/" not in p:
+            return True
+        return self.is_dir(p.rsplit("/", 1)[0])
+
+    def total(self):
+        return sum([_len(v) for v in self.files.values()])
+
+
+class _VFile:
+    """A practice-folder file: a StringIO underneath (wrapped, not subclassed: Brython recurses on that)."""
+
+    def __init__(self, vfs, path, mode, text):
+        self._b = _StringIO(text)
+        self._v, self._p, self._m = vfs, path, mode
+        self.name = path
+        self.mode = mode
+        self.closed = False
+        if "a" in mode:
+            self._b.seek(0, 2)
+
+    def _live(self):
+        if self.closed:
+            raise ValueError("I/O operation on closed file.")
+
+    def write(self, s):
+        self._live()
+        if "r" in self._m and "+" not in self._m:
+            raise _verr(OSError, 9, "not writable", self._p)
+        if not _isinstance(s, _str):
+            raise TypeError("write() argument must be str, not %s" % _type(s).__name__)
+        return self._b.write(s)
+
+    def writelines(self, lines):
+        for x in lines:
+            self.write(x)
+
+    def read(self, n=-1):
+        self._live()
+        if "r" not in self._m and "+" not in self._m:
+            raise _verr(OSError, 9, "not readable", self._p)
+        return self._b.read() if n is None or n < 0 else self._b.read(n)
+
+    def readline(self, n=-1):
+        self._live()
+        return self._b.readline()
+
+    def readlines(self):
+        self._live()
+        return self._b.readlines()
+
+    def __iter__(self):
+        self._live()
+        return self
+
+    def __next__(self):
+        line = self._b.readline()
+        if not line:
+            raise StopIteration
+        return line
+
+    def seek(self, pos, whence=0):
+        return self._b.seek(pos, whence)
+
+    def tell(self):
+        return self._b.tell()
+
+    def flush(self):
+        pass
+
+    def getvalue(self):
+        return self._b.getvalue()
+
+    def close(self):
+        if self.closed:
+            return
+        if "w" in self._m or "a" in self._m or "x" in self._m or "+" in self._m:
+            self._v.files[self._p] = self._b.getvalue()
+        self.closed = True
+        if self._v.total() > 2000000:
+            raise OSError(28, "No space left on device (Lime's practice folder holds 2 MB)")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+        return False
+
+
+def _make_vopen(vfs):
+    def vopen(file, mode="r", buffering=-1, encoding=None, errors=None, newline=None, closefd=True, opener=None):
+        p = _vnorm(file)
+        if "b" in mode:
+            raise _Note("Lime's practice files are text only: open the file without 'b' in the mode.")
+        if vfs.is_dir(p) and not vfs.is_file(p):
+            raise _verr(IsADirectoryError, 21, "Is a directory", file)
+        if "r" in mode:
+            if p not in vfs.files:
+                raise _verr(FileNotFoundError, 2, "No such file or directory", file)
+            return _VFile(vfs, p, mode, vfs.files[p])
+        if not vfs.parent_ok(p):
+            raise _verr(FileNotFoundError, 2, "No such file or directory", file)
+        if "x" in mode and p in vfs.files:
+            raise _verr(FileExistsError, 17, "File exists", file)
+        if "a" in mode:
+            text = vfs.files.get(p, "")
+        else:
+            text = ""
+            vfs.files[p] = ""
+        return _VFile(vfs, p, mode, text)
+    return vopen
+
+
+def _make_pathlib(vfs, vopen):
+    import fnmatch
+
+    class _Stat:
+        def __init__(self, size):
+            self.st_size = size
+
+    class PosixPath:
+        def __init__(self, *parts):
+            segs = []
+            for x in parts:
+                x = _str(x.p if _isinstance(x, PosixPath) else x)
+                if x.startswith("/"):
+                    segs = []
+                segs.append(x)
+            self.p = _vnorm("/".join(segs)) if segs else "."
+
+        def __truediv__(self, other):
+            return PosixPath(self.p, other)
+
+        def __rtruediv__(self, other):
+            return PosixPath(other, self.p)
+
+        def __str__(self):
+            return self.p
+
+        def __fspath__(self):
+            return self.p
+
+        def __repr__(self):
+            return "PosixPath(%s)" % _repr(self.p)
+
+        def __eq__(self, o):
+            return _isinstance(o, PosixPath) and o.p == self.p
+
+        def __hash__(self):
+            return hash(("vpath", self.p))
+
+        def __lt__(self, o):
+            return self.p < o.p
+
+        def __le__(self, o):
+            return self.p <= o.p
+
+        def __gt__(self, o):
+            return self.p > o.p
+
+        @property
+        def name(self):
+            return "" if self.p == "." else self.p.rsplit("/", 1)[-1]
+
+        @property
+        def suffix(self):
+            n = self.name
+            i = n.rfind(".")
+            return n[i:] if 0 < i < _len(n) - 1 else ""
+
+        @property
+        def suffixes(self):
+            n = self.name
+            if n.startswith("."):
+                n = n[1:]
+            bits = n.split(".")[1:]
+            return ["." + b for b in bits if b]
+
+        @property
+        def stem(self):
+            n, x = self.name, self.suffix
+            return n[:-_len(x)] if x else n
+
+        @property
+        def parent(self):
+            return PosixPath(self.p.rsplit("/", 1)[0]) if "/" in self.p else PosixPath(".")
+
+        @property
+        def parents(self):
+            out = []
+            q = self
+            while q.p != ".":
+                q = q.parent
+                out.append(q)
+            return out
+
+        @property
+        def parts(self):
+            return () if self.p == "." else _tuple(self.p.split("/"))
+
+        def joinpath(self, *o):
+            return PosixPath(self.p, *o)
+
+        def with_suffix(self, s):
+            return self.parent / (self.stem + s) if self.parent.p != "." else PosixPath(self.stem + s)
+
+        def with_name(self, n):
+            return self.parent / n if self.parent.p != "." else PosixPath(n)
+
+        def with_stem(self, st):
+            return self.with_name(st + self.suffix)
+
+        def relative_to(self, other):
+            o = _vnorm(_str(other))
+            if o == ".":
+                return PosixPath(self.p)
+            if self.p == o:
+                return PosixPath(".")
+            if not self.p.startswith(o + "/"):
+                raise ValueError("%r is not in the subpath of %r" % (self.p, o))
+            return PosixPath(self.p[_len(o) + 1:])
+
+        def is_relative_to(self, other):
+            try:
+                self.relative_to(other)
+                return True
+            except ValueError:
+                return False
+
+        def is_absolute(self):
+            return False
+
+        def resolve(self):
+            return PosixPath(self.p)
+
+        absolute = resolve
+
+        def exists(self):
+            return vfs.exists(self.p)
+
+        def is_file(self):
+            return vfs.is_file(self.p)
+
+        def is_dir(self):
+            return vfs.is_dir(self.p) and not vfs.is_file(self.p)
+
+        def iterdir(self):
+            for n in vfs.children(self.p):
+                yield self / n
+
+        def glob(self, pattern):
+            base = "" if self.p == "." else self.p + "/"
+            rec = pattern.startswith("**/")
+            pat = pattern[3:] if rec else pattern
+            seen = _set()
+            for k in _sorted(_list(vfs.files) + _list(vfs.dirs)):
+                if not k.startswith(base):
+                    continue
+                rel = k[_len(base):]
+                segs = rel.split("/")
+                for i in _range(1, _len(segs) + 1):
+                    sub = "/".join(segs[:i])
+                    if sub in seen:
+                        continue
+                    if rec:
+                        ok = fnmatch.fnmatchcase(segs[i - 1], pat) if "/" not in pat else fnmatch.fnmatchcase(sub, "*" + pat)
+                    else:
+                        ok = i == _len(pat.split("/")) and fnmatch.fnmatchcase(sub, pat)
+                    if ok:
+                        seen.add(sub)
+            for sub in _sorted(seen):
+                yield PosixPath(base + sub)
+
+        def rglob(self, pattern):
+            return self.glob("**/" + pattern)
+
+        def read_text(self, encoding=None, errors=None):
+            if vfs.is_dir(self.p) and not vfs.is_file(self.p):
+                raise _verr(IsADirectoryError, 21, "Is a directory", self.p)
+            if self.p not in vfs.files:
+                raise _verr(FileNotFoundError, 2, "No such file or directory", self.p)
+            return vfs.files[self.p]
+
+        def write_text(self, data, encoding=None, errors=None, newline=None):
+            if not _isinstance(data, _str):
+                raise TypeError("data must be str, not %s" % _type(data).__name__)
+            f = vopen(self.p, "w")
+            f.write(data)
+            f.close()
+            return _len(data)
+
+        def open(self, mode="r", buffering=-1, encoding=None, errors=None, newline=None):
+            return vopen(self.p, mode)
+
+        def touch(self, exist_ok=True):
+            if self.p in vfs.files:
+                if not exist_ok:
+                    raise _verr(FileExistsError, 17, "File exists", self.p)
+                return
+            if not vfs.parent_ok(self.p):
+                raise _verr(FileNotFoundError, 2, "No such file or directory", self.p)
+            vfs.files[self.p] = ""
+
+        def mkdir(self, mode=511, parents=False, exist_ok=False):
+            if vfs.exists(self.p):
+                if exist_ok and vfs.is_dir(self.p) and not vfs.is_file(self.p):
+                    return
+                raise _verr(FileExistsError, 17, "File exists", self.p)
+            if not parents and not vfs.parent_ok(self.p):
+                raise _verr(FileNotFoundError, 2, "No such file or directory", self.p)
+            q = self.p
+            while q != ".":
+                vfs.dirs.add(q)
+                q = q.rsplit("/", 1)[0] if "/" in q else "."
+
+        def rename(self, target):
+            t = _vnorm(_str(target))
+            if not vfs.exists(self.p):
+                raise _verr(FileNotFoundError, 2, "No such file or directory", self.p)
+            if not vfs.parent_ok(t):
+                raise _verr(FileNotFoundError, 2, "No such file or directory", t)
+            if self.p in vfs.files:
+                if vfs.is_dir(t) and t not in vfs.files:
+                    raise _verr(IsADirectoryError, 21, "Is a directory", t)
+                vfs.files[t] = vfs.files.pop(self.p)
+            else:
+                pre = self.p + "/"
+                for k in _list(vfs.files):
+                    if k.startswith(pre):
+                        vfs.files[t + "/" + k[_len(pre):]] = vfs.files.pop(k)
+                for d in _list(vfs.dirs):
+                    if d == self.p or d.startswith(pre):
+                        vfs.dirs.discard(d)
+                        vfs.dirs.add(t + d[_len(self.p):])
+            return PosixPath(t)
+
+        replace = rename
+
+        def unlink(self, missing_ok=False):
+            if self.p in vfs.files:
+                del vfs.files[self.p]
+            elif not missing_ok:
+                raise _verr(FileNotFoundError, 2, "No such file or directory", self.p)
+
+        def rmdir(self):
+            if vfs.children(self.p):
+                raise _verr(OSError, 39, "Directory not empty", self.p)
+            vfs.dirs.discard(self.p)
+
+        def stat(self):
+            if not vfs.exists(self.p):
+                raise _verr(FileNotFoundError, 2, "No such file or directory", self.p)
+            return _Stat(_len(vfs.files.get(self.p, "").encode("utf-8")))
+
+        @classmethod
+        def cwd(cls):
+            return cls(".")
+
+        @classmethod
+        def home(cls):
+            return cls(".")
+
+    PosixPath.__name__ = "PosixPath"
+
+    class _M:
+        pass
+    m = _M()
+    m.Path = PosixPath
+    m.PosixPath = PosixPath
+    m.PurePath = PosixPath
+    m.PurePosixPath = PosixPath
+    return m
+
+
+class _VOS:
+    """Swap the os functions that touch the disk for practice-folder versions while learner code runs."""
+    NAMES = ("listdir", "makedirs", "mkdir", "rename", "replace", "remove", "unlink", "getcwd", "walk", "rmdir", "scandir")
+    PNAMES = ("exists", "isfile", "isdir", "getsize")
+
+    def __init__(self, vfs, P):
+        import os
+        self.os = os
+        self.saved = {}
+        self.psaved = {}
+        v = vfs
+
+        def listdir(p="."):
+            return vfs.children(p)
+
+        def makedirs(p, mode=511, exist_ok=False):
+            P(p).mkdir(parents=True, exist_ok=exist_ok)
+
+        def mkdir(p, mode=511):
+            P(p).mkdir()
+
+        def rename(a, b):
+            P(a).rename(b)
+
+        def remove(p):
+            if vfs.is_dir(p) and not vfs.is_file(p):
+                raise _verr(IsADirectoryError, 21, "Is a directory", p)
+            P(p).unlink()
+
+        def getcwd():
+            return "."
+
+        def walk(top="."):
+            top = _vnorm(top)
+            kids = vfs.children(top)
+            dirs = [k for k in kids if vfs.is_dir((top + "/" + k) if top != "." else k) and not vfs.is_file((top + "/" + k) if top != "." else k)]
+            fls = [k for k in kids if k not in dirs]
+            yield top, dirs, fls
+            for d in dirs:
+                for x in walk((top + "/" + d) if top != "." else d):
+                    yield x
+
+        def rmdir(p):
+            P(p).rmdir()
+
+        def scandir(p="."):
+            raise _Note("os.scandir is not available in Lime's practice folder: use os.listdir() or pathlib's iterdir().")
+
+        def getsize(p):
+            return P(p).stat().st_size
+        self.fns = {"listdir": listdir, "makedirs": makedirs, "mkdir": mkdir, "rename": rename, "replace": rename,
+                    "remove": remove, "unlink": remove, "getcwd": getcwd, "walk": walk, "rmdir": rmdir, "scandir": scandir}
+        self.pfns = {"exists": lambda p: vfs.exists(p), "isfile": lambda p: vfs.is_file(p),
+                     "isdir": lambda p: vfs.is_dir(p) and not vfs.is_file(p), "getsize": getsize}
+
+    def enter(self):
+        for k, f in self.fns.items():
+            if k not in self.saved:
+                self.saved[k] = _getattr(self.os, k, None)
+            try:
+                _setattr(self.os, k, f)
+            except _BaseException:
+                pass
+        for k, f in self.pfns.items():
+            if k not in self.psaved:
+                self.psaved[k] = _getattr(self.os.path, k, None)
+            try:
+                _setattr(self.os.path, k, f)
+            except _BaseException:
+                pass
+
+    def leave(self):
+        for k, f in self.saved.items():
+            try:
+                _setattr(self.os, k, f)
+            except _BaseException:
+                pass
+        for k, f in self.psaved.items():
+            try:
+                _setattr(self.os.path, k, f)
+            except _BaseException:
+                pass
+
+
 class _Session:
     """Everything that is patched while learner code (or a check calling it) runs, and restored after."""
 
@@ -615,6 +1144,14 @@ class _Session:
         self.sink = _StringIO()
         self.saved_mods = {}
         self.pre = _dict(builtins.__dict__)
+        self.tracer = None
+        self.vfs = None
+
+    def set_files(self, files):
+        self.vfs = _VFS(files)
+        self.vopen = _make_vopen(self.vfs)
+        self.vpath = _make_pathlib(self.vfs, self.vopen)
+        self.vos = _VOS(self.vfs, self.vpath.Path)
 
     def _note(self, msg):
         if msg not in self.notes:
@@ -682,6 +1219,11 @@ class _Session:
         sys.stdout = sys.stderr = self.sink
         _setattr(builtins, self.gname, self.tick)
         _setattr(builtins, self.wname, self.wrap)
+        if self.tracer is not None:
+            st_, it_, rt_ = self.tracer.hooks()
+            _setattr(builtins, self.gname + "s", st_)
+            _setattr(builtins, self.gname + "i", it_)
+            _setattr(builtins, self.gname + "r", rt_)
         builtins.input = self._input
         builtins.help = self._help
         builtins.exit = builtins.quit = self._exit
@@ -693,6 +1235,12 @@ class _Session:
             except _BaseException:
                 pass
         time.sleep = self._sleep
+        if self.vfs is not None:
+            builtins.open = self.vopen
+            if "pathlib" not in self.saved_mods:
+                self.saved_mods["pathlib"] = sys.modules.get("pathlib", "__absent__")
+            sys.modules["pathlib"] = self.vpath
+            self.vos.enter()
         for m in _BLOCKED_MODS:
             if m not in self.saved_mods:
                 self.saved_mods[m] = sys.modules.get(m, "__absent__")
@@ -719,6 +1267,8 @@ class _Session:
                 except _BaseException:
                     pass
         time.sleep = _sleep
+        if self.vfs is not None:
+            self.vos.leave()
         for m, v in self.saved_mods.items():
             if v == "__absent__":
                 sys.modules.pop(m, None)
@@ -901,7 +1451,7 @@ class _SyntaxErrorWith(SyntaxError):
         self._lime_override = p
 
 
-def _run(code, ns, sess):
+def _run(code, ns, sess, traced=None):
     """Run learner code in ns. Returns (printed, error_info_or_None)."""
     buf = _StringIO()
     err = None
@@ -910,7 +1460,7 @@ def _run(code, ns, sess):
     sys.stdout = sys.stderr = buf
     try:
         try:
-            c = _compile_learner(code, sess, sess.notes)
+            c = _compile_learner(traced or code, sess, sess.notes)
         except _SyntaxError as e:
             err = _error_info(e, code, _getattr(e, "_lime_override", None))
             c = None
@@ -948,11 +1498,28 @@ def _new_ns():
     return {"__name__": "__main__"}
 
 
-def run_code(code, tests_src=""):
+def _files_arg(files):
+    """None (or "") = no practice folder: code sees the real file system (only in the build's CPython; in the app's
+    worker there is none to see). A dict, even an empty one, = a practice folder holding exactly those files."""
+    if files is None or files == "":
+        return None
+    if _isinstance(files, _str):
+        import json
+        files = json.loads(files)
+    if files is None:
+        return None
+    return _dict(files)
+
+
+def run_code(code, tests_src="", files=None):
     _restore_self()
     code = _str(code).replace("\r\n", "\n")
     notes = []
     sess = _Session(code, notes)
+    files = _files_arg(files)
+    if files is not None:
+        sess.set_files(files)
+    sess.files0 = files
     ns = _new_ns()
     out, err = _run(code, ns, sess)
     if _len(out) > 20000:
@@ -982,11 +1549,18 @@ def _run_tests(code, tests_src, ns, out, sess, results):
         guard_reset()
         ok = False
         detail = ""
+        tr = sess.tracer
+        if tr is not None and tr.focus and _str(label) == tr.focus:
+            tr.on, tr.seg = True, "check"
         try:
             v = cond() if _callable(cond) else cond
+            if tr is not None:
+                tr.on = False
             recheck()
             ok = _bool(v) is True
         except _BaseException as e:
+            if tr is not None:
+                tr.on = False
             recheck()
             detail = detail_of(e)
         results.append({"label": _str(label), "ok": ok, "hint": _str(hint), "detail": _str(detail)})
@@ -996,6 +1570,8 @@ def _run_tests(code, tests_src, ns, out, sess, results):
             raise _Note("Keep the line `%s` exactly as it is, so the checker can try other values." % old)
         ns2 = _new_ns()
         sub = _Session(code.replace(old, new), sess.notes)
+        if _getattr(sess, "files0", None) is not None:
+            sub.set_files(sess.files0)
         sub.st["max"], sub.st["budget"] = sess.st["max"], sess.st["budget"]
         sess.leave()
         out2, err2 = _run(code.replace(old, new), ns2, sub)
@@ -1069,18 +1645,27 @@ def _run_tests(code, tests_src, ns, out, sess, results):
         guard_reset()
         ok = False
         detail = ""
+        tr = sess.tracer
+        if tr is not None and tr.focus and _str(label) == tr.focus:
+            tr.on, tr.seg = True, "check"
         try:
             got = fn() if _callable(fn) else fn
+            if tr is not None:
+                tr.on = False
             recheck()
             ok = _same(got, expected)
             if not ok:
                 detail = "Expected %s, got %s." % (_safe_repr(expected), _safe_repr(got))
         except _BaseException as e:
+            if tr is not None:
+                tr.on = False
             recheck()
             detail = detail_of(e)
         results.append({"label": _str(label), "ok": ok, "hint": "" if ok else _str(hint), "detail": _str(detail)})
 
+    vf = sess.vfs
     tns = {"ns": ns, "out": out, "code": code, "check": check, "rerun": rerun,
+           "files": vf.files if vf is not None else {}, "dirs": vf.dirs if vf is not None else _set(),
            "check_eq": check_eq, "eq": _same, "has_node": has_node, "uses_call": uses_call, "silent": silent,
            "spy": spy, "code_bare": _strip_comments_src(code)}
     sess.enter()
@@ -1109,6 +1694,285 @@ def _same(a, b):
     return _bool(a == b) is True and _bool(b == a) is True
 
 
+# ---------------------------------------------------------------- step-through (Lime 3.0)
+# trace_code(code, tests, focus) runs the program like run_code but records a snapshot before every line:
+# the call stack with each frame's variables, the lists/dicts/tuples/sets they reach (as a small heap), and
+# how much output had been printed. Lines are found by our own lexer and a hook call is placed in front of each
+# statement on the SAME line (so line numbers never move); if/elif/while conditions and for-iterables are wrapped.
+# Works the same in CPython (build-time tests) and Brython (sys._getframe; no reliance on settrace line events).
+
+MAX_STEPS = 1500
+_SKIP_HEAD = ("else", "try", "except", "finally", "with", "def", "class", "async", "match", "case")
+
+
+def _step_rewrite(src, sname, iname, lx=None, rname=None):
+    lx = lx or _Lex(src)
+    if lx.error:
+        return None
+    toks = lx.toks
+    ins = []
+    for ln in lx.lines:
+        line, ft, lt = ln[0], ln[2], ln[3]
+        if ft >= _len(toks) or lt < 0:
+            continue
+        kind, a, b, tl, txt = toks[ft]
+        last = toks[lt - 1] if lt - 1 >= ft else None
+        header = last is not None and last[0] == "op" and last[4] == ":"
+        if kind == "name" and txt in ("if", "elif", "while"):
+            e = _header_end(toks, ft + 1, 0, False)
+            if e >= ft + 1:
+                ins.append((b, " %s(%d) or (" % (sname, line)))
+                ins.append((toks[e][2], ")"))
+            continue
+        if kind == "name" and txt == "for":
+            m = ft + 1
+            d = 0
+            while m < _len(toks):
+                t = toks[m]
+                if t[0] == "nl":
+                    m = -1
+                    break
+                if t[0] == "op" and t[4] in _OPEN:
+                    d += 1
+                elif t[0] == "op" and t[4] in _CLOSE:
+                    d -= 1
+                elif t[0] == "name" and t[4] == "in" and d == 0:
+                    break
+                m += 1
+            if 0 < m < _len(toks):
+                e = _header_end(toks, m + 1, 0, False)
+                if e >= m + 1:
+                    ins.append((toks[m][2], " %s(%d, " % (iname, line)))
+                    ins.append((toks[e][2], ")"))
+            continue
+        if kind == "name" and txt in _SKIP_HEAD and (header or txt in ("else", "try", "finally", "def", "class", "async")):
+            continue
+        if header:
+            continue
+        if kind == "op" and txt == "@":
+            continue
+        if kind == "str" and lt == ft + 1:
+            continue
+        if kind == "name" and txt == "from" and ft + 1 < _len(toks) and toks[ft + 1][4] == "__future__":
+            continue
+        ins.append((a, "%s(%d); " % (sname, line)))
+        if rname and kind == "name" and txt == "return":
+            semi = [k for k in _range(ft + 1, lt) if toks[k][0] == "op" and toks[k][4] == ";"]
+            if not semi:
+                if lt == ft + 1:
+                    ins.append((b, " %s(%d, None)" % (rname, line)))
+                else:
+                    ins.append((b, " %s(%d, (" % (rname, line)))
+                    ins.append((toks[lt - 1][2], "))"))
+    if not ins:
+        return src
+    ins = _sorted(ins, key=lambda x: x[0])
+    s = lx.s
+    out = []
+    pos = 0
+    for idx, text in ins:
+        out.append("".join(s[pos:idx]))
+        out.append(text)
+        pos = idx
+    out.append("".join(s[pos:]))
+    return "".join(out)
+
+
+class _Tracer:
+    def __init__(self, sess):
+        self.sess = sess
+        self.steps = []
+        self.on = True
+        self.seg = "program"
+        self.full = False
+        self.ids = {}
+        self.keep = []
+        self.hidden = _set([sess.gname, sess.wname, sess.gname + "s", sess.gname + "i", sess.gname + "r"])
+        self.focus = ""
+        self.errs = []
+
+    def hid(self, v):
+        k = id(v)
+        h = self.ids.get(k)
+        if h is None:
+            h = _len(self.ids) + 1
+            self.ids[k] = h
+            self.keep.append(v)
+        return h
+
+    def enc(self, v, heap, depth):
+        t = _type(v)
+        if v is None or t in (_bool, _int, _float, complex):
+            return ["v", _safe_repr(v, 60)]
+        if t is _str:
+            return ["v", _safe_repr(v, 80)]
+        if t in (_list, _tuple, _dict, _set, frozenset):
+            h = self.hid(v)
+            if _str(h) not in heap and depth < 4:
+                heap[_str(h)] = None
+                items = []
+                n = 0
+                if t is _dict:
+                    for k in _list(v.keys()):
+                        if n >= 25:
+                            break
+                        items.append([self.enc(k, heap, depth + 1), self.enc(v[k], heap, depth + 1)])
+                        n += 1
+                else:
+                    seq = _list(v)
+                    if t in (_set, frozenset):
+                        try:
+                            seq = _sorted(seq, key=_repr)
+                        except _BaseException:
+                            pass
+                    for x in seq[:25]:
+                        items.append(self.enc(x, heap, depth + 1))
+                heap[_str(h)] = [t.__name__, items, _len(v)]
+            return ["r", h]
+        if t.__name__ in ("function", "builtin_function_or_method", "method"):
+            return ["fn", _getattr(v, "__name__", "?")]
+        if t is _type:
+            return ["v", "<class %s>" % _getattr(v, "__name__", "?")]
+        if t.__name__ == "module":
+            return None
+        if t is range:
+            return ["v", _repr(v)]
+        return ["v", _safe_repr(v, 80)]
+
+    def vars_of(self, d, heap, module):
+        out = {}
+        n = 0
+        for k in _list(d):
+            if n >= 40:
+                break
+            if not _isinstance(k, _str) or k.startswith("__") or k.startswith("$") or k in self.hidden or k.startswith("_lime") or k == "_":
+                continue
+            v = d[k]
+            if module and _type(v).__name__ == "module":
+                continue
+            e = self.enc(v, heap, 0)
+            if e is not None:
+                out[k] = e
+                n += 1
+        return out
+
+    def snap(self, line, f, extra=None):
+        if not self.on or self.full:
+            return
+        if _len(self.steps) >= MAX_STEPS:
+            self.full = True
+            return
+        while f is not None and f.f_code.co_filename != FILENAME:
+            f = f.f_back
+        chain = []
+        while f is not None and f.f_code.co_filename == FILENAME:
+            chain.append(f)
+            f = f.f_back
+        chain.reverse()
+        heap = {}
+        frames = []
+        for i, fr in enumerate(chain):
+            name = fr.f_code.co_name
+            module = name == "<module>"
+            ln = line if i == _len(chain) - 1 else fr.f_lineno
+            frames.append([name, ln, self.vars_of(fr.f_globals if module else fr.f_locals, heap, module)])
+        try:
+            olen = _len(sys.stdout.getvalue())
+        except _BaseException:
+            olen = 0
+        st = {"l": line, "s": self.seg, "f": frames, "h": heap, "o": olen}
+        if extra:
+            st.update(extra)
+        self.steps.append(st)
+
+    def hooks(self):
+        tr = self
+
+        def step(n):
+            try:
+                tr.snap(n, sys._getframe(1))
+            except _BaseException as e:
+                tr.errs.append(_repr(e))
+            return False
+
+        def step_iter(n, it):
+            fr = sys._getframe(1)
+            for x in it:
+                try:
+                    tr.snap(n, fr)
+                except _BaseException:
+                    pass
+                yield x
+            try:
+                tr.snap(n, fr, {"end": 1})
+            except _BaseException:
+                pass
+        def step_ret(n, v):
+            try:
+                if tr.on and not tr.full and tr.steps:
+                    heap = {}
+                    e = tr.enc(v, heap, 0)
+                    tr.snap(n, sys._getframe(1), {"ret": e, "rh": heap})
+            except _BaseException:
+                pass
+            return v
+        return step, step_iter, step_ret
+
+    def final(self, ns, out):
+        if self.full or not self.steps:
+            return
+        heap = {}
+        self.steps.append({"l": 0, "s": "program", "f": [["<module>", 0, self.vars_of(ns, heap, True)]], "h": heap,
+                           "o": _len(out), "done": 1})
+
+
+def trace_code(code, tests_src="", focus="", files=None):
+    """Like run_code, plus "steps": a snapshot before every line. With focus = a check's label, the program's own run
+    is recorded and then the steps inside that one check (seg "check"), so a wrong answer can be stepped through."""
+    _restore_self()
+    code = _str(code).replace("\r\n", "\n")
+    notes = []
+    sess = _Session(code, notes)
+    files = _files_arg(files)
+    if files is not None:
+        sess.set_files(files)
+    sess.files0 = files
+    tr = _Tracer(sess)
+    sess.tracer = tr
+    lx = _Lex(code)
+    try:
+        _compile(code, FILENAME, "exec")
+        traced = _step_rewrite(code, sess.gname + "s", sess.gname + "i", lx, sess.gname + "r")
+    except _SyntaxError:
+        traced = None
+    if traced is not None:
+        try:
+            _compile(traced, FILENAME, "exec")
+        except _SyntaxError:
+            traced = None
+            notes.append("Lime could not step through this code, so it ran it normally.")
+    ns = _new_ns()
+    out, err = _run(code, ns, sess, traced)
+    if err is None:
+        tr.final(ns, out)
+    elif tr.steps:
+        tr.steps[-1]["err"] = 1
+    if _len(out) > 20000:
+        out = out[:20000] + "\n... output cut ..."
+    results = []
+    if tests_src and err is None:
+        tr.on = False
+        tr.focus = _str(focus or "")
+        _run_tests(code, tests_src, ns, out, sess, results)
+    if tr.full:
+        notes.append("Step-through keeps the first %d steps; the program went on after that." % MAX_STEPS)
+    e = err or {}
+    return _jdump({"out": out, "error": e.get("text"), "results": results, "etype": e.get("etype"),
+                   "eline": e.get("line"), "trace": e.get("trace"), "notes": notes, "steps": tr.steps,
+                   "traced": traced is not None, "terrs": tr.errs[:3]})
+
+
+
 _SELF = None
 
 
@@ -1127,6 +1991,7 @@ _SELF = dict(globals())
 
 if window is not None:
     window.pyRun = run_code
+    window.pyTrace = trace_code
     window.pyReady = True
 else:
     # Web Worker entry point: app.html runs learner code in a worker, where there is no window.
@@ -1135,6 +2000,7 @@ else:
         import browser as _browser
         if getattr(_browser, "is_webworker", False):
             _browser.self.pyRun = run_code
+            _browser.self.pyTrace = trace_code
             _browser.self.pyReady = True
     except Exception:
         pass
