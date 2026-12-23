@@ -28,6 +28,8 @@ Content schema (dsl.py): CARD(front, back, id), PRED(code, why, traps={wrong_out
 TEACH(prompt, model, points=[...]), city(..., nit_right=[...]), ARCHIVE(..., lesson=), EXAMSLOT(lesson_id, PRED, PRED, PRED), district(..., meridian=[MERIDIAN(lesson_id, id, title, code, why)]).
 Ids: existing items keep their ids (progress is keyed on them). New items get new, descriptive ids (e.g. id="c-repr", "p-sep-end", "t-lambda"); never reuse a deleted id.
 
+Skills: `content/skills.py` decides from the syntax tree of a solution (or a prediction's code) which skills an item trains. A new skill needs at least 3 items. A new district: a folder with `l*.py`, `c*.py`, `district.py`, an entry in `NEW_TRACKS` (tracks.py), short names in `SHORT`, a building in `BUILD_SHAPES`, story items in `STORY_ITEMS` and sprites in `SCENE_SPRITES` (app.html).
+
 Runner behaviour test authors can rely on (runner.py, verified in CPython and Brython by tests/d02_runner.py):
 - Every `while` and `for` loop (and comprehension) in learner code is guarded: past 2,000,000 steps or ~6 s it stops with a RuntimeError "Lime stopped your program: a loop ran for too long ...". After one runaway loop, later checks in the same run give up after 1 s.
 - Anything learner code prints while tests run is discarded (use `silent()` to capture it). `input()`, `help()`, `time.sleep()` (no pause) and `sys.exit()` (not an error) are replaced while learner code runs; builtins, `sys.stdout`, `time.sleep` and the recursion limit (1000) are restored after every run and after every check.

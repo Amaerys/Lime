@@ -82,11 +82,11 @@ console.log('6. Google Drive: a phone, then a clean second device');
 {
   const g = createFakeGoogle(); const opus = g.path(['Citrus', 'Work', 'Rota - Opus']); g.files.get(opus).appProperties = { citrusApp: 'mandarin' };
   g.put('shifts.json', opus, { app: 'mandarin', contract: 2, days: [{ date: '2026-12-23', kind: 'work', dayKind: 'day', code: 'D1', start: '09:00', end: '21:00', overnight: false }] });
-  const a = await device({ google: g }); await a.evaluate(used(2, '2026-12-22T19:00:00+03:00')); await a.go('#me'); await a.getByRole('button', { name: 'SIGN IN WITH GOOGLE' }).tap(); await a.waitForFunction(() => __lime.G.last > 0 || __lime.G.lastErr, null, { timeout: 20000 });
+  const a = await device({ google: g }); await a.evaluate(used(2, '2026-12-22T19:00:00+03:00')); await a.go('#me'); await a.getByRole('button', { name: 'SIGN IN WITH GOOGLE' }).tap(); await a.waitForFunction(() => window.__lime && (__lime.G.last > 0 || __lime.G.lastErr), null, { timeout: 20000 });
   const dir = [...g.files.values()].filter(f => f.appProperties?.citrusApp === 'lime'); ok(dir.length === 1, 'one tagged folder'); const names = [...g.files.values()].filter(f => f.parents.includes(dir[0]?.id) && !f.trashed).map(f => f.name).sort().join(); ok(names === 'state.json,status.json', 'state.json and status.json are there: ' + names);
   await a.go('#home'); ok(/Shift today, 09:00/.test(await a.text()), 'the shift from Opus is on Home'); await a.reload(); await a.waitForSelector('#view h1'); ok(/Shift today, 09:00/.test(await a.text()), 'and still there after closing Lime');
   const want = await a.evaluate(() => Object.keys(__lime.state().done).length); await a.end('phone');
-  const c = await device({ google: g }); await c.go('#me'); await c.getByRole('button', { name: 'SIGN IN WITH GOOGLE' }).tap(); await c.waitForFunction(() => __lime.G.last > 0 || __lime.G.lastErr, null, { timeout: 20000 });
+  const c = await device({ google: g }); await c.go('#me'); await c.getByRole('button', { name: 'SIGN IN WITH GOOGLE' }).tap(); await c.waitForFunction(() => window.__lime && (__lime.G.last > 0 || __lime.G.lastErr), null, { timeout: 20000 });
   ok(await c.evaluate(() => Object.keys(__lime.state().done).length) === want, 'the clean device pulls everything back'); ok([...g.files.values()].filter(f => f.name === 'state.json' && !f.trashed).length === 1, 'no twin files'); await c.end('second device');
 }
 console.log('7. text size and width');

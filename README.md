@@ -15,7 +15,7 @@ sh source/make.sh     # checks every exercise and prediction, builds the page, c
 ```
 
 - `source/app.html`: the app itself, and its version number.
-- `source/content/`: the lessons. `auto/` is the Conveyor Works (district 2). The first district is frozen in `base-py.json`; its original lesson files are in the history, at commit 5e8827f.
+- `source/content/`: the lessons. `auto/` is the Conveyor Works (district 2), `row/` is Lamp Row (district 3). The first district is frozen in `base-py.json`; its original lesson files are in the history, at commit 5e8827f.
 - `source/runner.py`: runs and checks the learner's code.
 - `source/TESTS.md`: how to write exercise checks. `node source/tests/release.mjs` checks the built site before a release (first hour, offline, Drive, backup file, status for Citrus); it needs Playwright. The `.py` tests next to it need Playwright for Python.
 

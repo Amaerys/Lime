@@ -6,7 +6,7 @@ computed (and, for the frozen base, must still match); no trap equals its answer
 can replace a real line; worked examples and walkthroughs run without error and their notes point at real lines;
 ids are unique; files fixtures exist; no all()/any() over a generator (Brython swallows errors there).
 """
-import glob, json, os, re, runpy, sys
+import ast, glob, json, os, re, runpy, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -62,6 +62,9 @@ for m in mods("tracks.py"):
     for tid, patch in m["TRACK_PATCH"].items():
         t = [x for x in tracks if x["id"] == tid][0]
         t.update(patch)
+    for after, t in m.get("NEW_TRACKS", []):
+        assert t["id"] not in [x["id"] for x in tracks], t["id"]
+        tracks.insert([x["id"] for x in tracks].index(after) + 1, t)
 for m in mods("*/extras.py"):
     # extras for existing lessons: blocks inserted after a heading, and cheat sheets
     for lid, ex in m["EXTRAS"].items():
@@ -243,9 +246,88 @@ for t, D in districts.items():
         if a.get("lesson") and a["lesson"] not in lesson_ids:
             problems.append("ARCHIVE FOR UNKNOWN LESSON %s:%s" % (t, a["id"]))
 
+
+# ---- which skills each item trains (content/skills.py), read from the program itself ----
+class Uses:
+    def __init__(self, code):
+        self.t = ast.parse(code)
+        self.n = list(ast.walk(self.t))
+        self.kinds = {type(x).__name__ for x in self.n}
+        self.calls = set()
+        for x in self.n:
+            if isinstance(x, ast.Call):
+                self.calls.add(x.func.id if isinstance(x.func, ast.Name) else getattr(x.func, "attr", ""))
+
+    def node(self, *k):
+        return bool(self.kinds & set(k))
+
+    op = node
+
+    def call(self, *k):
+        return bool(self.calls & set(k))
+
+    def name(self, *k):
+        return any([isinstance(x, ast.Name) and x.id in k for x in self.n])
+
+    def kw(self, fn, arg):
+        return any([isinstance(x, ast.Call) and getattr(x.func, "id", "") == fn and arg in [w.arg for w in x.keywords] for x in self.n])
+
+    def only(self, fn):
+        return self.calls == {fn} and not self.node("For", "While", "If", "BinOp", "FunctionDef", "JoinedStr", "Subscript")
+
+    def spec(self, mark):
+        return any([isinstance(x, ast.FormattedValue) and x.format_spec and mark in ast.unparse(x.format_spec) for x in self.n])
+
+    def index(self):
+        return any([isinstance(x, ast.Subscript) and isinstance(x.slice, (ast.Constant, ast.UnaryOp)) and isinstance(getattr(x.slice, "value", 0), int) for x in self.n])
+
+    def recursive(self):
+        return any([isinstance(f, ast.FunctionDef) and any([isinstance(c, ast.Call) and getattr(c.func, "id", "") == f.name for c in ast.walk(f)]) for f in self.n])
+
+    def unpack(self):
+        return any([isinstance(x, ast.Tuple) and isinstance(x.ctx, ast.Store) for x in self.n])
+
+    def alias(self):
+        names = {x.targets[0].id for x in self.n if isinstance(x, ast.Assign) and isinstance(x.targets[0], ast.Name) and isinstance(x.value, (ast.List, ast.Dict))}
+        return any([isinstance(x, ast.Assign) and isinstance(x.value, ast.Name) and x.value.id in names for x in self.n])
+
+
+SK = runpy.run_path(os.path.join(HERE, "content", "skills.py"))["SKILLS"]
+sk = {}
+
+
+def mark(key, code):
+    u = Uses(code)
+    sk[key] = [s[0] for s in SK if s[4](u)]
+
+
+for L in lessons:
+    lid, C = L["id"], cities.get(L["id"], {})
+    for e in L["exercises"]:
+        mark("%s:%s" % (lid, e["id"]), e["solution"])
+    for p in L["predict"]:
+        mark("%s:%s" % (lid, p["id"]), p["code"])
+    for j in C.get("jobs", []):
+        mark("%s:job:%s" % (lid, j["id"]), j["solution"])
+    for r in C.get("read", []):
+        mark("%s:read:%s" % (lid, r["id"]), r["code"])
+    for z in C.get("parsons", []):
+        mark("%s:par:%s" % (lid, z["id"]), "\n".join(z["lines"]))
+for t, D in districts.items():
+    for q in D["quests"]:
+        mark("%s:quest:%s" % (t, q["id"]), q["solution"])
+    for mm in D["meridian"]:
+        mark("%s:meridian:%s" % (t, mm["id"]), mm["code"])
+for s in SK:
+    if s[2] not in lesson_ids:
+        problems.append("SKILL %s: unknown lesson %s" % (s[0], s[2]))
+    if len([k for k in sk if s[0] in sk[k]]) < 3:
+        problems.append("SKILL %s: fewer than 3 items train it" % s[0])
+skills = [{"id": s[0], "name": s[1], "lesson": s[2], "x": s[3]} for s in SK]
+
 os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
 with open(os.path.join(HERE, "out", "content.json"), "w") as f:
-    json.dump({"lessons": lessons, "tracks": tracks, "city": cities, "districts": districts, "fixtures": fixtures}, f, ensure_ascii=False)
+    json.dump({"skills": skills, "sk": sk, "lessons": lessons, "tracks": tracks, "city": cities, "districts": districts, "fixtures": fixtures}, f, ensure_ascii=False)
 with open(os.path.join(HERE, "out", "expected.json"), "w") as f:
     json.dump(expected, f, ensure_ascii=False)
 
@@ -256,6 +338,7 @@ for t, ls in by.items():
     print("%-5s lessons %d  exercises %d  predictions %d  cards %d  city jobs %d  terms %d" % (
         t, len(ls), sum(len(L["exercises"]) for L in ls), sum(len(L["predict"]) for L in ls), sum(len(L["cards"]) for L in ls),
         sum(len(cities[L["id"]]["jobs"]) for L in ls if L["id"] in cities), sum(len(cities[L["id"]]["terms"]) for L in ls if L["id"] in cities)))
+print("skills:", ", ".join("%s %d" % (s[0], len([k for k in sk if s[0] in sk[k]])) for s in SK))
 print("checked items:", len(expected))
 if problems:
     print("PROBLEMS:")

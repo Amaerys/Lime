@@ -1778,6 +1778,221 @@ def _step_rewrite(src, sname, iname, lx=None, rname=None):
     return "".join(out)
 
 
+# ================= working a line out, one small sum at a time =================
+# While stepping, the expression on the line about to run is worked out part by part from the real values, so the app
+# can say "c / 3 is 15 / 3, which is 5.0". Only plain built-in values and calls that change nothing are touched;
+# anything else (the learner's own functions, files, iterators) is left alone and simply not shown.
+_WORK_FNS = ("len", "int", "float", "str", "bool", "round", "abs", "min", "max", "sum", "sorted", "divmod", "repr", "ord", "chr")
+_WORK_METHODS = {
+    "str": ("upper", "lower", "strip", "lstrip", "rstrip", "split", "join", "replace", "startswith", "endswith", "count",
+            "find", "title", "capitalize", "isdigit", "isalpha", "isalnum", "zfill", "partition", "ljust", "rjust", "center", "casefold", "removeprefix", "removesuffix", "isspace"),
+    "list": ("count", "index"), "tuple": ("count", "index"), "dict": ("get",),
+}
+_WORK_OPS = {
+    "Add": ("+", lambda a, b: a + b), "Sub": ("-", lambda a, b: a - b), "Mult": ("*", lambda a, b: a * b),
+    "Div": ("/", lambda a, b: a / b), "FloorDiv": ("//", lambda a, b: a // b), "Mod": ("%", lambda a, b: a % b),
+    "Pow": ("**", lambda a, b: a ** b), "BitOr": ("|", lambda a, b: a | b), "BitAnd": ("&", lambda a, b: a & b),
+    "Eq": ("==", lambda a, b: a == b), "NotEq": ("!=", lambda a, b: a != b), "Lt": ("<", lambda a, b: a < b),
+    "LtE": ("<=", lambda a, b: a <= b), "Gt": (">", lambda a, b: a > b), "GtE": (">=", lambda a, b: a >= b),
+    "In": ("in", lambda a, b: a in b), "NotIn": ("not in", lambda a, b: a not in b),
+    "Is": ("is", lambda a, b: a is b), "IsNot": ("is not", lambda a, b: a is not b),
+}
+
+
+class _NoWork(Exception):
+    pass
+
+
+def _plain(v, depth=0):
+    t = _type(v)
+    if v is None or t in (_bool, _int, _float):
+        return True
+    if t is _str:
+        return _len(v) <= 2000
+    if depth > 3 or t not in (_list, _tuple, _dict, _set) or _len(v) > 200:
+        return False
+    if t is _dict:
+        for k in v:
+            if not _plain(k, depth + 1) or not _plain(v[k], depth + 1):
+                return False
+        return True
+    for x in v:
+        if not _plain(x, depth + 1):
+            return False
+    return True
+
+
+def _work_lines(code):
+    """{line: (kind, the expression to work out, extra)} for every statement of the program."""
+    import ast
+    out = {}
+    try:
+        tree = ast.parse(code)
+    except _BaseException:
+        return out
+    for n in _walk_nodes(tree, []):
+        k = _type(n).__name__
+        ln = _getattr(n, "lineno", None)
+        if k in ("If", "While"):
+            e = n.test
+        elif k == "For":
+            e = None
+        elif k in ("Assign", "Return", "Expr", "AugAssign", "AnnAssign"):
+            e = n.value
+            if k == "Expr" and _type(e).__name__ == "Call" and _type(e.func).__name__ == "Name" and e.func.id == "print":
+                k = "Print"
+        elif k in ("Import", "ImportFrom", "Assert", "Raise", "Break", "Continue", "Pass", "Delete"):
+            e = None
+        else:
+            continue
+        if ln is not None and ln not in out:
+            out[ln] = (k, e, n)
+    return out
+
+
+class _Work:
+    def __init__(self, src_lines, frame):
+        self.lines = src_lines
+        self.loc = frame.f_locals
+        self.glo = frame.f_globals
+        self.rows = []
+
+    def src(self, n):
+        a, b = _getattr(n, "lineno", 0), _getattr(n, "end_lineno", 0)
+        if a != b or not a:
+            raise _NoWork()
+        return self.lines[a - 1].encode("utf-8")[n.col_offset:n.end_col_offset].decode("utf-8") if not BRYTHON else self.lines[a - 1][n.col_offset:n.end_col_offset]
+
+    def add(self, n, sub, v):
+        if _len(self.rows) < 12:
+            try:
+                s = self.src(n)
+            except _NoWork:
+                return
+            r = _safe_repr(v, 60)
+            if s != r:
+                self.rows.append([s, sub if sub != s and sub != r else "", r])
+
+    def name(self, x):
+        for d in (self.loc, self.glo):
+            if x in d:
+                v = d[x]
+                if _plain(v):
+                    return v
+                raise _NoWork()
+        raise _NoWork()
+
+    def some(self, n):
+        """Work out n if possible; parts that cannot be worked out are skipped."""
+        try:
+            return self.val(n)
+        except _BaseException:
+            return _NoWork
+
+    def val(self, n):
+        k = _type(n).__name__
+        if k == "Constant":
+            if _type(n.value) is _str:
+                q = self.src(n)
+                if "\\" in q:   # Brython's ast keeps the backslashes of a string as they were typed
+                    return _BUILTINS["eval"](q, {})
+            return n.value
+        if k == "Name":
+            return self.name(n.id)
+        if k in ("List", "Tuple"):
+            xs = [self.some(x) for x in n.elts]
+            if _NoWork in xs:
+                raise _NoWork()
+            return xs if k == "List" else _tuple(xs)
+        if k == "UnaryOp":
+            v = self.val(n.operand)
+            o = _type(n.op).__name__
+            r = (not v) if o == "Not" else -v if o == "USub" else +v
+            if o == "Not":
+                self.add(n, "not " + _safe_repr(v, 40), r)
+            return r
+        if k == "BinOp":
+            a, b = self.some(n.left), self.some(n.right)
+            if a is _NoWork or b is _NoWork:
+                raise _NoWork()
+            o = _type(n.op).__name__
+            sym, fn = _WORK_OPS[o]
+            if o == "Pow" and (_type(b) not in (_int, _float) or abs(b) > 64 or abs(a) > 1000000):
+                raise _NoWork()
+            if o == "Mult" and (_type(a) in (_str, _list, _tuple) or _type(b) in (_str, _list, _tuple)) and max(a if _type(a) is _int else 0, b if _type(b) is _int else 0) > 200:
+                raise _NoWork()
+            r = fn(a, b)
+            self.add(n, _safe_repr(a, 40) + " " + sym + " " + _safe_repr(b, 40), r)
+            return r
+        if k == "Compare":
+            vs = [self.some(n.left)] + [self.some(c) for c in n.comparators]
+            if _NoWork in vs:
+                raise _NoWork()
+            ok = True
+            txt = _safe_repr(vs[0], 40)
+            for i, op in enumerate(n.ops):
+                sym, fn = _WORK_OPS[_type(op).__name__]
+                txt += " " + sym + " " + _safe_repr(vs[i + 1], 40)
+                ok = ok and fn(vs[i], vs[i + 1])
+            self.add(n, txt, ok)
+            return ok
+        if k == "BoolOp":
+            is_and = _type(n.op).__name__ == "And"
+            r = None
+            for x in n.values:
+                r = self.val(x)
+                if (is_and and not r) or (not is_and and r):
+                    break
+            self.add(n, "", r)
+            return r
+        if k == "IfExp":
+            r = self.val(n.body if self.val(n.test) else n.orelse)
+            return r
+        if k == "Subscript":
+            v = self.val(n.value)
+            s = n.slice
+            if _type(s).__name__ == "Slice":
+                r = v[slice(*[None if p is None else self.val(p) for p in (s.lower, s.upper, s.step)])]
+            else:
+                r = v[self.val(s)]
+            if not _plain(r):
+                raise _NoWork()
+            self.add(n, "", r)
+            return r
+        if k == "JoinedStr":
+            for p in n.values:
+                if _type(p).__name__ == "FormattedValue":
+                    self.some(p.value)
+            raise _NoWork()
+        if k == "Call":
+            args = [self.some(a) for a in n.args]
+            if n.keywords or _NoWork in args:
+                raise _NoWork()
+            f = n.func
+            if _type(f).__name__ == "Name" and f.id in _WORK_FNS and f.id not in self.loc and f.id not in self.glo:
+                r = _BUILTINS[f.id](*args)
+                txt = f.id + "(" + ", ".join([_safe_repr(a, 40) for a in args]) + ")"
+            elif _type(f).__name__ == "Attribute":
+                v = self.val(f.value)
+                if f.attr not in _WORK_METHODS.get(_type(v).__name__, ()):
+                    raise _NoWork()
+                r = _getattr(v, f.attr)(*args)
+                txt = _safe_repr(v, 40) + "." + f.attr + "(" + ", ".join([_safe_repr(a, 40) for a in args]) + ")"
+            else:
+                raise _NoWork()
+            if not _plain(r):
+                raise _NoWork()
+            self.add(n, txt, r)
+            return r
+        raise _NoWork()
+
+
+def _back(f):
+    """The calling frame. In Brython a generator expression's frame is its own caller, which would never end."""
+    b = f.f_back
+    return None if b is f else b
+
+
 class _Tracer:
     def __init__(self, sess):
         self.sess = sess
@@ -1790,6 +2005,35 @@ class _Tracer:
         self.hidden = _set([sess.gname, sess.wname, sess.gname + "s", sess.gname + "i", sess.gname + "r"])
         self.focus = ""
         self.errs = []
+        self.lines = {}
+        self.src_lines = []
+        self.worked = {}
+
+    def work(self, line, f):
+        """What the expression on this line comes to, part by part (see _Work); None when there is nothing to show."""
+        k = self.lines.get(line)
+        if k is None or self.worked.get(line, 0) >= 12 or _len(self.steps) > 400:
+            return None
+        self.worked[line] = self.worked.get(line, 0) + 1
+        w = _Work(self.src_lines, f)
+        e = {"k": k[0]}
+        v = _NoWork
+        if k[0] == "AugAssign":
+            a = w.some(k[2].target)
+            b = w.some(k[1])
+            sym, fn = _WORK_OPS.get(_type(k[2].op).__name__, (None, None))
+            if sym and a is not _NoWork and b is not _NoWork and _type(a) in (_int, _float, _str) and _type(b) in (_int, _float, _str) and sym != "**" and not (sym == "*" and _type(a) is not _type(b)):
+                w.rows.append([w.src(k[2].target) + " " + sym + " " + w.src(k[1]), _safe_repr(a, 40) + " " + sym + " " + _safe_repr(b, 40), _safe_repr(fn(a, b), 60)])
+        elif k[0] == "Print":
+            for x in k[1].args:
+                w.some(x)
+        elif k[1] is not None:
+            v = w.some(k[1])
+        if k[0] in ("If", "While") and v is not _NoWork:
+            e["t"] = 1 if v else 0
+        if w.rows:
+            e["w"] = w.rows
+        return e
 
     def hid(self, v):
         k = id(v)
@@ -1863,14 +2107,22 @@ class _Tracer:
             self.full = True
             return
         while f is not None and f.f_code.co_filename != FILENAME:
-            f = f.f_back
+            f = _back(f)
         chain = []
         while f is not None and f.f_code.co_filename == FILENAME:
             chain.append(f)
-            f = f.f_back
+            f = _back(f)
         chain.reverse()
+        if _len(chain) > 1:   # the frame of a generator expression only confuses: leave it out
+            chain = [x for x in chain if x.f_code.co_name != "<genexpr>"] or chain
         heap = {}
         frames = []
+        wk = None
+        if chain and not (extra and ("ret" in extra or "end" in extra)):
+            try:
+                wk = self.work(line, chain[-1])
+            except _BaseException as e:
+                self.errs.append("work: " + _repr(e))
         for i, fr in enumerate(chain):
             name = fr.f_code.co_name
             module = name == "<module>"
@@ -1881,6 +2133,12 @@ class _Tracer:
         except _BaseException:
             olen = 0
         st = {"l": line, "s": self.seg, "f": frames, "h": heap, "o": olen}
+        if wk:
+            st["k"] = wk["k"]
+            if "w" in wk:
+                st["w"] = wk["w"]
+            if "t" in wk:
+                st["t"] = wk["t"]
         if extra:
             st.update(extra)
         self.steps.append(st)
@@ -1946,6 +2204,8 @@ def trace_code(code, tests_src="", focus="", files=None):
     except _SyntaxError:
         traced = None
     if traced is not None:
+        tr.lines = _work_lines(code)
+        tr.src_lines = code.split("\n")
         try:
             _compile(traced, FILENAME, "exec")
         except _SyntaxError:

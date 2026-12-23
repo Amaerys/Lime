@@ -102,6 +102,7 @@ TAIL = """
       var nw = reg.installing; if (!nw) return;
       nw.addEventListener('statechange', function(){ if (nw.state === 'installed' && navigator.serviceWorker.controller) offer(nw); });
     });
+    reg.update().catch(function(){});   /* look at every start */
     setInterval(function(){ reg.update().catch(function(){}); }, 60 * 60 * 1000);
     document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') reg.update().catch(function(){}); });
   }).catch(function(){});
@@ -110,7 +111,10 @@ TAIL = """
 </body>
 </html>
 """
+# the page carries its release's name, so the service worker can tell a new page from an old one a server still hands out
 index = HEAD + app + TAIL
+mark = hashlib.sha256(index.encode("utf-8")).hexdigest()[:10]
+index = index.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="lime-release" content="%s">' % mark, 1)
 open(os.path.join(DIST, "index.html"), "w", encoding="utf-8").write(index)
 
 files = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png",
@@ -120,6 +124,9 @@ h.update(index.encode("utf-8"))
 for f in files[1:]:
     h.update(open(os.path.join(DIST, f), "rb").read())
 tag = version + "-" + h.hexdigest()[:10]
+sums = {"./": 'has:content="%s"' % mark}
+for f in files[1:]:
+    sums[f] = hashlib.sha256(open(os.path.join(DIST, f), "rb").read()).hexdigest()[:16]
 
 # Cloudflare Pages answers /index.html with a 308 to / ("clean URLs"). A worker that stores a redirected response
 # cannot serve a page from it (net::ERR_FAILED once it controls the page), so the shell is cached as ./ only, and
@@ -128,17 +135,32 @@ SW = """/* Lime service worker: offline shell, cache-first; a new version waits 
 const VERSION = '%s';
 const SHELL = 'lime-shell-' + VERSION;
 const FONTS = 'lime-fonts';
+/* every file and the start of its SHA-256. In the minute after a release a server may still hand out old files beside new ones:
+   a release is taken whole or not at all. The page has no sum (a proxy may add to it), it must carry the release's name. */
 const FILES = %s;
+const TRIES = 6, PAUSE = 1500;
+async function right(res, want){
+  if (want.startsWith('has:')) return (await res.clone().text()).includes(want.slice(4));
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer()));
+  return [...d].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16) === want;
+}
+/* one file of this release: from the last release's cache when it did not change, else from the network until it is the right one */
+async function get(f, want){
+  const had = await caches.match(f); if (had && await right(had, want)) return had;
+  for (let i = 1; ; i++){
+    try { const res = await fetch(f, {cache: 'reload'}); if (res.ok && await right(res, want)) return plain(res); } catch (e) {}
+    if (i >= TRIES) throw new Error('This release is not complete yet: ' + f);
+    await new Promise(go => setTimeout(go, PAUSE * i));
+  }
+}
 async function plain(res){
   if (!res.redirected) return res;
   return new Response(await res.blob(), {status: res.status, statusText: res.statusText, headers: res.headers});
 }
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => Promise.all(FILES.map(async f => {
-    const res = await fetch(f, {cache: 'reload'});
-    if (!res.ok) throw new Error('Could not cache ' + f);
-    await c.put(f, await plain(res));
-  }))));
+  e.waitUntil(Promise.all(Object.entries(FILES).map(async ([f, want]) => [f, await get(f, want)])).then(async all => {
+    const c = await caches.open(SHELL); for (const [f, res] of all) await c.put(f, res);
+  }));
 });
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -166,7 +188,7 @@ self.addEventListener('fetch', e => {
   }
   /* everything else (Google sign-in, Drive) goes straight to the network */
 });
-""" % (tag, json.dumps(files))
+""" % (tag, json.dumps(sums))
 open(os.path.join(DIST, "sw.js"), "w").write(SW)
 open(os.path.join(DIST, "_headers"), "w").write("""# Cloudflare headers. The shell is not content-hashed, so the browser asks for it fresh; the service worker
 # keeps the offline copy and serves it until you tap Update.
