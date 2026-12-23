@@ -18,3 +18,5 @@ sh source/make.sh     # checks every exercise and prediction, builds the page, c
 - `source/content/`: the lessons. `auto/` is the Conveyor Works (district 2). The first district is frozen in `base-py.json`; its original lesson files are in the history, at commit 5e8827f.
 - `source/runner.py`: runs and checks the learner's code.
 - `source/TESTS.md`: how to write exercise checks. `source/tests/` needs Playwright.
+
+Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
