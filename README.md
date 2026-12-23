@@ -4,7 +4,7 @@ Learn programming and computer science in Calx, the Clockwork City.
 
 Installable app: https://lime.citrusgrove.dev/ (Cloudflare Worker `lime`; every push to main goes live).
 
-A static app with no server. Python runs in the page with Brython 3.14.3 (`vendor/brython`). Progress syncs through Google Drive, in the folder tagged `citrusApp = lime`, following the Citrus hub contract. Google sign-in opens a small window, so the shared Google client needs `https://lime.citrusgrove.dev` under "Authorized JavaScript origins" and no redirect address.
+A static app with no server. Python runs in the page with Brython 3.14.3 (`vendor/brython`). Progress syncs through Google Drive, in the folder tagged `citrusApp = lime`, following the Citrus hub contract. Google sign-in opens a small window, so the shared Google client needs `https://lime.citrusgrove.dev` under "Authorized JavaScript origins", and `https://lime.citrusgrove.dev/` under "Authorized redirect URIs" (the hidden renewal, 3.1.1).
 
 ## Changing it
 

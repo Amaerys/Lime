@@ -73,6 +73,7 @@ HEAD = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* quiet.js: Google's answer lands here in a hidden frame; hand it over and stop */if(parent!==window&&/[#&](access_token|error)=/.test(location.hash)){parent.postMessage({quiet:location.hash.slice(1)},location.origin);window.stop()}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#030604" media="(prefers-color-scheme: dark)">

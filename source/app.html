@@ -696,7 +696,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.1.0'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.1.1'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
@@ -4834,6 +4834,52 @@ try { var keptShifts = JSON.parse(LS.get('lime.shifts') || 'null'); if (keptShif
 try { localStorage.removeItem('lime.gtok'); } catch(e){}   /* tokens saved by Lime 2.1 */
 function saveIds(){ LS.set('lime.gids', JSON.stringify(G.ids)); }
 function gValid(){ return !!G.token && Date.now() < G.exp - 60000; }
+/* ---- quiet.js, the same code as in every app of the family (change it everywhere or nowhere) ---- */
+// Google again without a tap. Its key lasts an hour; this fetches the next one in a hidden frame (Google's "prompt=none"): no window, no
+// screen, and nothing leaves the page. It works while this browser is signed in to Google, already said yes to the app, and lets Google
+// read its own cookies in a frame. When any of that is missing Google answers "no" at once and the app asks for a tap as before.
+// The frame comes back to this app's own address with the answer after the #; the short script at the top of index.html hands it over
+// and stops there, so the app never runs twice. The address is under "Authorized redirect URIs" of the shared client. Same file in every app.
+var quietRun = null, quietNo = 0;
+var QUIET_GRACE = 1200;   // the frame has loaded something that is not our own page: Google wants a screen, so don't wait for the whole deadline
+var quietBusy = () => !!quietRun;
+/** For tests and after a real sign-in: forget the last "no". */
+var quietReset = () => { quietNo = 0; };
+/** → { access_token, exp } or null. Never throws. After a "no" it stays quiet for ten minutes. */
+function quietToken({ clientId, scope, hint = '', address = location.origin + '/', timeout = 9000 }) {
+  if (quietRun) return quietRun;
+  if (!clientId || navigator.onLine === false || Date.now() - quietNo < 600000 || window.parent !== window) return Promise.resolve(null);
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''), frame = document.createElement('iframe');
+  quietRun = new Promise((res) => {
+    const end = (v) => { clearTimeout(timer); removeEventListener('message', hear); frame.remove(); quietRun = null; if (!v) quietNo = Date.now(); res(v); };
+    const hear = (e) => {
+      if (e.origin !== location.origin || e.source !== frame.contentWindow || typeof e.data?.quiet !== 'string') return;
+      const r = Object.fromEntries(new URLSearchParams(e.data.quiet));
+      end(r.state === state && r.access_token && scope.split(' ').every((x) => !/drive|calendar/.test(x) || String(r.scope || '').split(' ').includes(x)) ? { access_token: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 } : null);
+    };
+    let timer = setTimeout(() => end(null), timeout);
+    frame.addEventListener('load', () => { clearTimeout(timer); timer = setTimeout(() => end(null), QUIET_GRACE); });
+    addEventListener('message', hear);
+    frame.hidden = true; frame.title = 'Google'; frame.setAttribute('aria-hidden', 'true');
+    frame.src = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: clientId, redirect_uri: address, response_type: 'token', scope, include_granted_scopes: 'true', prompt: 'none', state, ...(hint ? { login_hint: hint } : {}) });
+    document.body.append(frame);
+  });
+  return quietRun;
+}
+/** Keeps the key fresh while the app is on screen: five minutes before it ends, and when you come back to the app. */
+function keepFresh({ minutesLeft, renew }) {
+  const look = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false && minutesLeft() < 5) renew(); };
+  setInterval(look, 60000); document.addEventListener('visibilitychange', look); addEventListener('online', look);
+}
+/* ---- end of quiet.js ---- */
+function gKeep(tok, exp){ G.token = tok; G.exp = exp; LS.set('lime.gconn', '1'); if (!LS.get('lime.ghint')) gHint(); }
+/* which Google account this is, so a phone with several accounts can renew by itself. Stays on this device. */
+function gHint(){ fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {headers:{Authorization:'Bearer ' + G.token}}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j && j.user && j.user.emailAddress) LS.set('lime.ghint', j.user.emailAddress); }).catch(function(){}); }
+function gQuiet(){
+  /* the next hour's key without a window or a tap; false when Google wants a screen (then the SYNC chip asks as before) */
+  if (LS.get('lime.gconn') !== '1' || G.unavailable || location.protocol === 'file:') return Promise.resolve(false);
+  return quietToken({clientId:G.clientId, scope:G.scope, hint:LS.get('lime.ghint') || ''}).then(function(r){ if (!r || LS.get('lime.gconn') !== '1') return false; gKeep(r.access_token, r.exp); return true; });
+}
 function gConnect(prompt){
   /* called only from a tap (SYNC chip, SYNC NOW / CONNECT GOOGLE): phones block token pop-ups from timers */
   return new Promise(async function(resolve, reject){
@@ -4842,7 +4888,7 @@ function gConnect(prompt){
       if (!(window.google && google.accounts && google.accounts.oauth2)) await loadScript('https://accounts.google.com/gsi/client', 8000);
       var client = google.accounts.oauth2.initTokenClient({
         client_id:G.clientId, scope:G.scope,
-        callback:function(r){ if (r.error) return reject(new Error(r.error)); G.token = r.access_token; G.exp = Date.now() + (r.expires_in || 3600) * 1000; LS.set('lime.gconn', '1'); resolve(); },
+        callback:function(r){ if (r.error) return reject(new Error(r.error)); gKeep(r.access_token, Date.now() + (r.expires_in || 3600) * 1000); resolve(); },
         error_callback:function(e){ reject(new Error((e && e.type) || 'sign-in cancelled')); }
       });
       client.requestAccessToken({prompt: prompt == null ? '' : prompt});
@@ -5617,6 +5663,8 @@ onRoute();
 cloudInit();
 if (location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.hostname)) loadScript('https://accounts.google.com/gsi/client', 15000).catch(function(){});
 if (gValid()) setTimeout(function(){ syncAll(false); }, 1500);
+else setTimeout(function(){ gQuiet().then(function(ok){ if (ok) syncAll(false); }); }, 1500);
+keepFresh({minutesLeft:function(){ return LS.get('lime.gconn') === '1' ? (G.exp - Date.now()) / 60000 : 60; }, renew:function(){ var was = gValid(); gQuiet().then(function(ok){ if (ok && !was) syncAll(false); }); }});
 setInterval(function(){ if (gValid() && document.visibilityState === 'visible') syncAll(false); }, 5 * 60000);
 window.__lime = {state:function(){ return S; }, mergeState:mergeState, buildStatus:buildStatus, G:G, syncAll:syncAll, syncHealth:syncHealth, schedule:schedule, Py:Py, lp:lp, LESSONS:LESSONS, CITY:CITY, DIST:DIST, unlocked:unlocked, redoPick:redoPick, redoState:redoState, lpLine:lpLine, endingLink:endingLink, trackPct:trackPct, nextLesson:nextLesson, reviewPlan:reviewPlan, cardList:cardList, termCard:termCard, ivlLabel:ivlLabel,
   setState:function(s){ S = normalise(s); S.devId = DEV; persistLocal(); rerender(); },
