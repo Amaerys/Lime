@@ -21,6 +21,7 @@ Lime teaches programming and computer science inside a story, the clockwork city
 sh source/make.sh                    # Python 3.11+ and Pillow; takes seconds; must say "all solutions pass, all starters fail"
 python3 -m http.server 8080          # look at it: http://localhost:8080/
 node source/tests/release.mjs        # the check before a release, on the built page; needs Playwright for Node
+node source/tests/logo.mjs           # the logo plays, the name goes home, what SYNC says offline
 node source/tests/depth.mjs          # what 3.2 added, and progress saved by an older Lime; also more.mjs and quiet.mjs
 node source/tests/bt.mjs [row]       # every exercise in real Brython, without Python's Playwright; about a minute; after changes to lessons or runner.py
 python3 source/tests/drive.py        # deeper checks (drive, learning, district, stepper, pages, trace_parity); need Playwright for Python, and most still look for the old folder names (/lime/out/)
@@ -75,4 +76,5 @@ Go back: Cloudflare > Worker `lime` > Deployments > Rollback, or `git revert` an
 
 ## 8. Versions
 Older changes are in `git log`.
+- **3.4.0** (23/12/2026): the logo at the top plays (the braces squeeze the lime until 0 and 1 drip out, every fourth press a brace hops over the name), the name goes home. The act is `LogoPlay` inside `source/app.html`, the same engine in every app: don't edit it here. It draws on a copy of the logo by the classes `lg-bl`, `lg-brr` and `lg-hand`; keep those. `node source/tests/logo.mjs`. Offline, SYNC says that it will sync, not "sign in".
 - **3.3.0** (23/12/2026): nothing is locked any more. Home has two ways in, ten minutes (a mixed round) and an hour (the lesson, where he left it). MAP starts with everything at a glance: every lesson and skill, how solid each is, press for details, hold or right click for the menu. Rounds without end, with new numbers made on the spot. LINE BY LINE after a wrong answer, and in the step-through. Lamp Row: eight lessons, four quests, a boss. Sections, cards and lesson parts fold and stay folded; half-typed answers, edited examples and half-ordered programs survive a refresh. Readable buttons on monitors and the Deck. Repaired: STEP hung on a generator that calls a function; merging two devices could drop past rounds; the step-through ran off the side of a phone; walkthrough code was indented twice.

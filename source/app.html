@@ -741,6 +741,13 @@ h2.sec.foldh{gap:10px}h2.sec.foldh .foldb{order:3;margin-left:0}
 }
 .secnav button{min-height:44px}
 .brand{min-height:44px}
+/* The moving logo (js/logoplay.js) and the way home: two buttons in the brand. Each is 44px high to press, and the bar stays as high as it was. */
+button[data-lp][data-lp][data-lp][data-lp] { all: unset; position: relative; display: inline-flex; align-items: center; flex: none; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button[data-lp][data-lp][data-lp]::after { content: ""; position: absolute; inset: auto; top: 50%; left: -5px; right: -7px; height: 44px; transform: translateY(-50%); }
+button[data-lp="logo"][data-lp][data-lp]::after { left: -12px; right: -4px; }
+button[data-lp][data-lp][data-lp][data-lp]:focus-visible { outline: 2px solid var(--lp-ring, currentColor); outline-offset: 4px; border-radius: 6px; }
+html[data-lp-on] [data-lp="logo"] svg { opacity: 0 !important; }
+
 .nav a[aria-current="page"]::before{background:var(--pip,var(--sig))}
 .fcard+.btn{min-height:52px}
 .stp-main{grid-template-columns:minmax(0,1fr)}
@@ -761,7 +768,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 <div class="app" id="app">
   <a class="skip" id="skip" href="#home">Skip to content</a>
   <header class="top">
-    <a class="brand" href="#home" aria-label="Lime home"><span id="logo"></span><span>LIME</span></a>
+    <div class="brand"><button type="button" data-lp="logo" aria-label="Play the Lime logo"><span id="logo"></span></button><button type="button" data-lp="name" aria-label="Lime, home"><span>LIME</span></button></div>
     <div class="chips" id="chips"></div>
   </header>
   <nav class="nav" id="nav" aria-label="Main"></nav>
@@ -775,7 +782,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.3.0'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.4.0'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
@@ -6390,6 +6397,142 @@ document.addEventListener('pointerdown', function(){ if (S.set.ambience && !Snd.
    the braces open while Drive syncs, and it spins once when something unlocks or a job is solved. */
 var LOGO_SVG = '<svg class="lg lg-b" viewBox="0 0 32 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="lg-br lg-bl" fill="currentColor"><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="2" y="11" width="1" height="1"/><rect x="2" y="12" width="1" height="1"/><rect x="2" y="13" width="1" height="1"/><rect x="2" y="14" width="1" height="1"/><rect x="3" y="15" width="1" height="1"/><rect x="4" y="15" width="1" height="1"/></g><g class="lg-br lg-brr" fill="currentColor"><rect x="28" y="3" width="1" height="1"/><rect x="27" y="3" width="1" height="1"/><rect x="29" y="4" width="1" height="1"/><rect x="29" y="5" width="1" height="1"/><rect x="29" y="6" width="1" height="1"/><rect x="29" y="7" width="1" height="1"/><rect x="30" y="8" width="1" height="1"/><rect x="31" y="9" width="1" height="1"/><rect x="30" y="10" width="1" height="1"/><rect x="29" y="11" width="1" height="1"/><rect x="29" y="12" width="1" height="1"/><rect x="29" y="13" width="1" height="1"/><rect x="29" y="14" width="1" height="1"/><rect x="28" y="15" width="1" height="1"/><rect x="27" y="15" width="1" height="1"/></g><rect x="6" y="9" width="1" height="1" fill="#24510a"/><rect x="6" y="10" width="1" height="1" fill="#24510a"/><rect x="7" y="6" width="1" height="1" fill="#24510a"/><rect x="7" y="7" width="1" height="1" fill="#24510a"/><rect x="7" y="8" width="1" height="1" fill="#24510a"/><rect x="7" y="9" width="1" height="1" fill="#4e8f12"/><rect x="7" y="10" width="1" height="1" fill="#4e8f12"/><rect x="7" y="11" width="1" height="1" fill="#24510a"/><rect x="7" y="12" width="1" height="1" fill="#24510a"/><rect x="7" y="13" width="1" height="1" fill="#24510a"/><rect x="8" y="4" width="1" height="1" fill="#24510a"/><rect x="8" y="5" width="1" height="1" fill="#24510a"/><rect x="8" y="6" width="1" height="1" fill="#4e8f12"/><rect x="8" y="7" width="1" height="1" fill="#4e8f12"/><rect x="8" y="8" width="1" height="1" fill="#4e8f12"/><rect x="8" y="9" width="1" height="1" fill="#8BD122"/><rect x="8" y="10" width="1" height="1" fill="#8BD122"/><rect x="8" y="11" width="1" height="1" fill="#4e8f12"/><rect x="8" y="12" width="1" height="1" fill="#4e8f12"/><rect x="8" y="13" width="1" height="1" fill="#4e8f12"/><rect x="8" y="14" width="1" height="1" fill="#24510a"/><rect x="8" y="15" width="1" height="1" fill="#24510a"/><rect x="9" y="3" width="1" height="1" fill="#24510a"/><rect x="9" y="4" width="1" height="1" fill="#4e8f12"/><rect x="9" y="5" width="1" height="1" fill="#4e8f12"/><rect x="9" y="6" width="1" height="1" fill="#8BD122"/><rect x="9" y="7" width="1" height="1" fill="#8BD122"/><rect x="9" y="8" width="1" height="1" fill="#D4EE96"/><rect x="9" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="9" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="9" y="11" width="1" height="1" fill="#D4EE96"/><rect x="9" y="12" width="1" height="1" fill="#8BD122"/><rect x="9" y="13" width="1" height="1" fill="#8BD122"/><rect x="9" y="14" width="1" height="1" fill="#4e8f12"/><rect x="9" y="15" width="1" height="1" fill="#4e8f12"/><rect x="9" y="16" width="1" height="1" fill="#24510a"/><rect x="10" y="2" width="1" height="1" fill="#24510a"/><rect x="10" y="3" width="1" height="1" fill="#4e8f12"/><rect x="10" y="4" width="1" height="1" fill="#4e8f12"/><rect x="10" y="5" width="1" height="1" fill="#8BD122"/><rect x="10" y="6" width="1" height="1" fill="#D4EE96"/><rect x="10" y="7" width="1" height="1" fill="#D4EE96"/><rect x="10" y="8" width="1" height="1" fill="#D4EE96"/><rect x="10" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="10" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="10" y="11" width="1" height="1" fill="#D4EE96"/><rect x="10" y="12" width="1" height="1" fill="#D4EE96"/><rect x="10" y="13" width="1" height="1" fill="#D4EE96"/><rect x="10" y="14" width="1" height="1" fill="#8BD122"/><rect x="10" y="15" width="1" height="1" fill="#4e8f12"/><rect x="10" y="16" width="1" height="1" fill="#4e8f12"/><rect x="10" y="17" width="1" height="1" fill="#24510a"/><rect x="11" y="2" width="1" height="1" fill="#24510a"/><rect x="11" y="3" width="1" height="1" fill="#4e8f12"/><rect x="11" y="4" width="1" height="1" fill="#8BD122"/><rect x="11" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="6" width="1" height="1" fill="#D4EE96"/><rect x="11" y="7" width="1" height="1" fill="#D4EE96"/><rect x="11" y="8" width="1" height="1" fill="#D4EE96"/><rect x="11" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="11" width="1" height="1" fill="#D4EE96"/><rect x="11" y="12" width="1" height="1" fill="#D4EE96"/><rect x="11" y="13" width="1" height="1" fill="#D4EE96"/><rect x="11" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="15" width="1" height="1" fill="#8BD122"/><rect x="11" y="16" width="1" height="1" fill="#4e8f12"/><rect x="11" y="17" width="1" height="1" fill="#24510a"/><rect x="12" y="1" width="1" height="1" fill="#24510a"/><rect x="12" y="2" width="1" height="1" fill="#4e8f12"/><rect x="12" y="3" width="1" height="1" fill="#8BD122"/><rect x="12" y="4" width="1" height="1" fill="#D4EE96"/><rect x="12" y="5" width="1" height="1" fill="#D4EE96"/><rect x="12" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="7" width="1" height="1" fill="#D4EE96"/><rect x="12" y="8" width="1" height="1" fill="#D4EE96"/><rect x="12" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="11" width="1" height="1" fill="#D4EE96"/><rect x="12" y="12" width="1" height="1" fill="#D4EE96"/><rect x="12" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="14" width="1" height="1" fill="#D4EE96"/><rect x="12" y="15" width="1" height="1" fill="#D4EE96"/><rect x="12" y="16" width="1" height="1" fill="#8BD122"/><rect x="12" y="17" width="1" height="1" fill="#4e8f12"/><rect x="12" y="18" width="1" height="1" fill="#24510a"/><rect x="13" y="1" width="1" height="1" fill="#24510a"/><rect x="13" y="2" width="1" height="1" fill="#4e8f12"/><rect x="13" y="3" width="1" height="1" fill="#8BD122"/><rect x="13" y="4" width="1" height="1" fill="#D4EE96"/><rect x="13" y="5" width="1" height="1" fill="#D4EE96"/><rect x="13" y="6" width="1" height="1" fill="#D4EE96"/><rect x="13" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="8" width="1" height="1" fill="#D4EE96"/><rect x="13" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="11" width="1" height="1" fill="#D4EE96"/><rect x="13" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="13" width="1" height="1" fill="#D4EE96"/><rect x="13" y="14" width="1" height="1" fill="#D4EE96"/><rect x="13" y="15" width="1" height="1" fill="#D4EE96"/><rect x="13" y="16" width="1" height="1" fill="#8BD122"/><rect x="13" y="17" width="1" height="1" fill="#4e8f12"/><rect x="13" y="18" width="1" height="1" fill="#24510a"/><rect x="14" y="1" width="1" height="1" fill="#24510a"/><rect x="14" y="2" width="1" height="1" fill="#4e8f12"/><rect x="14" y="3" width="1" height="1" fill="#D4EE96"/><rect x="14" y="4" width="1" height="1" fill="#D4EE96"/><rect x="14" y="5" width="1" height="1" fill="#D4EE96"/><rect x="14" y="6" width="1" height="1" fill="#D4EE96"/><rect x="14" y="7" width="1" height="1" fill="#D4EE96"/><rect x="14" y="8" width="1" height="1" fill="#F6FCE4"/><rect x="14" y="9" width="1" height="1" fill="#3f7a10"/><rect x="14" y="10" width="1" height="1" fill="#3f7a10"/><rect x="14" y="11" width="1" height="1" fill="#F6FCE4"/><rect x="14" y="12" width="1" height="1" fill="#D4EE96"/><rect x="14" y="13" width="1" height="1" fill="#D4EE96"/><rect x="14" y="14" width="1" height="1" fill="#D4EE96"/><rect x="14" y="15" width="1" height="1" fill="#D4EE96"/><rect x="14" y="16" width="1" height="1" fill="#D4EE96"/><rect x="14" y="17" width="1" height="1" fill="#4e8f12"/><rect x="14" y="18" width="1" height="1" fill="#24510a"/><rect x="15" y="0" width="1" height="1" fill="#24510a"/><rect x="15" y="1" width="1" height="1" fill="#4e8f12"/><rect x="15" y="2" width="1" height="1" fill="#8BD122"/><rect x="15" y="3" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="4" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="8" width="1" height="1" fill="#3f7a10"/><rect x="15" y="9" width="1" height="1" fill="#3f7a10"/><rect x="15" y="10" width="1" height="1" fill="#3f7a10"/><rect x="15" y="11" width="1" height="1" fill="#3f7a10"/><rect x="15" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="15" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="16" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="17" width="1" height="1" fill="#8BD122"/><rect x="15" y="18" width="1" height="1" fill="#4e8f12"/><rect x="15" y="19" width="1" height="1" fill="#24510a"/><rect x="16" y="0" width="1" height="1" fill="#24510a"/><rect x="16" y="1" width="1" height="1" fill="#4e8f12"/><rect x="16" y="2" width="1" height="1" fill="#8BD122"/><rect x="16" y="3" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="4" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="8" width="1" height="1" fill="#3f7a10"/><rect x="16" y="9" width="1" height="1" fill="#3f7a10"/><rect x="16" y="10" width="1" height="1" fill="#3f7a10"/><rect x="16" y="11" width="1" height="1" fill="#3f7a10"/><rect x="16" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="15" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="16" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="17" width="1" height="1" fill="#8BD122"/><rect x="16" y="18" width="1" height="1" fill="#4e8f12"/><rect x="16" y="19" width="1" height="1" fill="#24510a"/><rect x="17" y="1" width="1" height="1" fill="#24510a"/><rect x="17" y="2" width="1" height="1" fill="#4e8f12"/><rect x="17" y="3" width="1" height="1" fill="#D4EE96"/><rect x="17" y="4" width="1" height="1" fill="#D4EE96"/><rect x="17" y="5" width="1" height="1" fill="#D4EE96"/><rect x="17" y="6" width="1" height="1" fill="#D4EE96"/><rect x="17" y="7" width="1" height="1" fill="#D4EE96"/><rect x="17" y="8" width="1" height="1" fill="#F6FCE4"/><rect x="17" y="9" width="1" height="1" fill="#3f7a10"/><rect x="17" y="10" width="1" height="1" fill="#3f7a10"/><rect x="17" y="11" width="1" height="1" fill="#F6FCE4"/><rect x="17" y="12" width="1" height="1" fill="#D4EE96"/><rect x="17" y="13" width="1" height="1" fill="#D4EE96"/><rect x="17" y="14" width="1" height="1" fill="#D4EE96"/><rect x="17" y="15" width="1" height="1" fill="#D4EE96"/><rect x="17" y="16" width="1" height="1" fill="#D4EE96"/><rect x="17" y="17" width="1" height="1" fill="#4e8f12"/><rect x="17" y="18" width="1" height="1" fill="#24510a"/><rect x="18" y="1" width="1" height="1" fill="#24510a"/><rect x="18" y="2" width="1" height="1" fill="#4e8f12"/><rect x="18" y="3" width="1" height="1" fill="#8BD122"/><rect x="18" y="4" width="1" height="1" fill="#D4EE96"/><rect x="18" y="5" width="1" height="1" fill="#D4EE96"/><rect x="18" y="6" width="1" height="1" fill="#D4EE96"/><rect x="18" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="8" width="1" height="1" fill="#D4EE96"/><rect x="18" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="18" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="13" width="1" height="1" fill="#D4EE96"/><rect x="18" y="14" width="1" height="1" fill="#D4EE96"/><rect x="18" y="15" width="1" height="1" fill="#D4EE96"/><rect x="18" y="16" width="1" height="1" fill="#8BD122"/><rect x="18" y="17" width="1" height="1" fill="#4e8f12"/><rect x="18" y="18" width="1" height="1" fill="#24510a"/><rect x="19" y="1" width="1" height="1" fill="#24510a"/><rect x="19" y="2" width="1" height="1" fill="#4e8f12"/><rect x="19" y="3" width="1" height="1" fill="#8BD122"/><rect x="19" y="4" width="1" height="1" fill="#D4EE96"/><rect x="19" y="5" width="1" height="1" fill="#D4EE96"/><rect x="19" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="7" width="1" height="1" fill="#D4EE96"/><rect x="19" y="8" width="1" height="1" fill="#D4EE96"/><rect x="19" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="19" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="19" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="14" width="1" height="1" fill="#D4EE96"/><rect x="19" y="15" width="1" height="1" fill="#D4EE96"/><rect x="19" y="16" width="1" height="1" fill="#8BD122"/><rect x="19" y="17" width="1" height="1" fill="#4e8f12"/><rect x="19" y="18" width="1" height="1" fill="#24510a"/><rect x="20" y="2" width="1" height="1" fill="#24510a"/><rect x="20" y="3" width="1" height="1" fill="#4e8f12"/><rect x="20" y="4" width="1" height="1" fill="#8BD122"/><rect x="20" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="6" width="1" height="1" fill="#D4EE96"/><rect x="20" y="7" width="1" height="1" fill="#D4EE96"/><rect x="20" y="8" width="1" height="1" fill="#D4EE96"/><rect x="20" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="13" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="15" width="1" height="1" fill="#8BD122"/><rect x="20" y="16" width="1" height="1" fill="#4e8f12"/><rect x="20" y="17" width="1" height="1" fill="#24510a"/><rect x="21" y="2" width="1" height="1" fill="#24510a"/><rect x="21" y="3" width="1" height="1" fill="#4e8f12"/><rect x="21" y="4" width="1" height="1" fill="#4e8f12"/><rect x="21" y="5" width="1" height="1" fill="#8BD122"/><rect x="21" y="6" width="1" height="1" fill="#D4EE96"/><rect x="21" y="7" width="1" height="1" fill="#D4EE96"/><rect x="21" y="8" width="1" height="1" fill="#D4EE96"/><rect x="21" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="21" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="21" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="13" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="14" width="1" height="1" fill="#8BD122"/><rect x="21" y="15" width="1" height="1" fill="#4e8f12"/><rect x="21" y="16" width="1" height="1" fill="#4e8f12"/><rect x="21" y="17" width="1" height="1" fill="#24510a"/><rect x="22" y="3" width="1" height="1" fill="#24510a"/><rect x="22" y="4" width="1" height="1" fill="#4e8f12"/><rect x="22" y="5" width="1" height="1" fill="#4e8f12"/><rect x="22" y="6" width="1" height="1" fill="#8BD122"/><rect x="22" y="7" width="1" height="1" fill="#8BD122"/><rect x="22" y="8" width="1" height="1" fill="#D4EE96"/><rect x="22" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="22" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="22" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="22" y="12" width="1" height="1" fill="#8BD122"/><rect x="22" y="13" width="1" height="1" fill="#8BD122"/><rect x="22" y="14" width="1" height="1" fill="#4e8f12"/><rect x="22" y="15" width="1" height="1" fill="#4e8f12"/><rect x="22" y="16" width="1" height="1" fill="#24510a"/><rect x="23" y="4" width="1" height="1" fill="#24510a"/><rect x="23" y="5" width="1" height="1" fill="#24510a"/><rect x="23" y="6" width="1" height="1" fill="#4e8f12"/><rect x="23" y="7" width="1" height="1" fill="#4e8f12"/><rect x="23" y="8" width="1" height="1" fill="#4e8f12"/><rect x="23" y="9" width="1" height="1" fill="#8BD122"/><rect x="23" y="10" width="1" height="1" fill="#8BD122"/><rect x="23" y="11" width="1" height="1" fill="#4e8f12"/><rect x="23" y="12" width="1" height="1" fill="#4e8f12"/><rect x="23" y="13" width="1" height="1" fill="#4e8f12"/><rect x="23" y="14" width="1" height="1" fill="#24510a"/><rect x="23" y="15" width="1" height="1" fill="#24510a"/><rect x="24" y="6" width="1" height="1" fill="#24510a"/><rect x="24" y="7" width="1" height="1" fill="#24510a"/><rect x="24" y="8" width="1" height="1" fill="#24510a"/><rect x="24" y="9" width="1" height="1" fill="#4e8f12"/><rect x="24" y="10" width="1" height="1" fill="#4e8f12"/><rect x="24" y="11" width="1" height="1" fill="#24510a"/><rect x="24" y="12" width="1" height="1" fill="#24510a"/><rect x="24" y="13" width="1" height="1" fill="#24510a"/><rect x="25" y="9" width="1" height="1" fill="#24510a"/><rect x="25" y="10" width="1" height="1" fill="#24510a"/><g class="lg-hand" style="transform-origin:16px 10px"><rect x="15.5" y="3" width="1" height="7" fill="#17230E"/></g></svg>';
 document.getElementById('logo').innerHTML = LOGO_SVG;
+// logoplay.js for lime: made by the logo task from one source. Do not edit it here; ask there for changes.
+(function () {
+  'use strict';
+  // Lime, the programming: its own two braces squeeze the lime until zeros and ones drip out of it. In whole pixels, like the rest of Lime.
+  const SCENE = { below: 2, play({ m, E, an, pin, group, add, back, front, $, name, box, press }) {
+    const L = $('.lg-bl'), R = $('.lg-brr'), hand = $('.lg-hand'), step = (n) => ({ easing: `steps(${n})` }), green = ['#8fd61f', '#5b9a12', '#cfee8f']; if (!L || !R) return 1;
+    const fruit = group([...m.children].filter((x) => x !== L && x !== R)), T = 1900; pin(fruit, 16, 10); pin(hand || fruit, 16, 10);
+    if (press % 4 === 3 && name) {   // now and then: the right brace hops over the name and lands behind it, so that both stand in the braces
+      const far = Math.round(name.r + 2 - 28), fr = (a, b, o, d) => [0, .25, .5, .75, 1].map((t, i) => ({ transform: `translate(${Math.round(a + (b - a) * t)}px,${[0, -9, -12, -9, 0][i]}px)`, offset: +(o + d * t).toFixed(3), ...step(4) }));
+      an(R, [{ transform: 'none', offset: 0, ...step(1) }, ...fr(0, far, .06, .28), ...fr(far, 0, .66, .26), { transform: 'none', offset: 1, ...step(1) }], T, 0, E.line);
+      an(L, [[0, 0], [-2, .1], [-2, .86], [0, .94], [0, 1]].map(([x, o]) => ({ transform: `translateX(${x}px)`, offset: o, ...step(2) })), T, 0, E.line);
+      an(fruit, [['none', 0], ['none', .32], ['translateY(-2px)', .38], ['none', .44], ['translateY(-2px)', .5], ['none', .56], ['none', 1]].map(([t, o]) => ({ transform: t, offset: o, ...step(2) })), T, 0, E.line);
+      if (hand) an(hand, { transform: ['rotate(0deg)', 'rotate(720deg)'] }, T, 0, 'steps(16)'); return T;
+    }
+    const K = (x) => `translateX(${x}px)`; for (const [b, s] of [[L, 1], [R, -1]]) an(b, [[0, 0], [-2, .1], [4, .26], [3, .34], [6, .44], [6, .56], [-3, .68], [0, .8], [0, 1]].map(([x, o]) => ({ transform: K(x * s), offset: o, ...step(2) })), T, 0, E.line);
+    an(fruit, [['1,1', 0], ['1,1', .18], ['.8,1.1', .28], ['.86,1.05', .36], ['.6,1.2', .46], ['.6,1.2', .56], ['1.1,.9', .68], ['1,1', .8], ['1,1', 1]].map(([s, o]) => ({ transform: `scale(${s})`, offset: o, ...step(2) })), T, 0, E.line);
+    if (hand) an(hand, { transform: ['rotate(0deg)', 'rotate(720deg)'] }, T, 0, 'steps(24)');
+    const ONE = 'M1 0h1v5h-1zM0 1h1v1h-1z', ZERO = 'M0 0h3v5h-3zM1 1v3h1v-3z';
+    for (let i = 0; i < 9; i++) { const x = 14 + (i * 7) % 5 - 1, dx = [-9, 6, -3, 11, 1, -13, 15, -6, 8][i], g = add(`<g transform="translate(${x} 20)"><g fill="${green[i % 3 === 2 ? 0 : i % 2]}"><path class="d" d="M0 0h2v2h-2z"/><path class="n" fill-rule="evenodd" d="${i % 2 ? ONE : ZERO}"/></g></g>`, front).firstChild.firstChild, at = 470 + i * 75; g.style.opacity = 0;
+      an(g, [{ transform: 'translate(0,-2px)', opacity: 1 }, { transform: `translate(${Math.round(dx * .3)}px,6px)`, opacity: 1, offset: .35 }, { transform: `translate(${dx}px,${12 + i % 3 * 3}px)`, opacity: 1, offset: .85 }, { transform: `translate(${dx}px,${13 + i % 3 * 3}px)`, opacity: 0 }], 820, at, 'steps(9)', { fill: 'forwards' });
+      an(g.querySelector('.d'), { opacity: [1, 0] }, 1, at + 260, E.line); an(g.querySelector('.n'), { opacity: [0, 1] }, 1, at + 260, E.line); }
+    return T;
+  } };
+
+  // The moving logo and the way home. One drawing layer over the page: it takes no taps, moves nothing on the page and is gone when it ends.
+  // In the page: <button data-lp="logo"> round the logo's <svg>, <button data-lp="name"> round the app's name. See README.md.
+  const EASE = { out: 'cubic-bezier(.2,.8,.2,1)', in: 'cubic-bezier(.6,0,.9,.4)', io: 'cubic-bezier(.45,0,.4,1)', back: 'cubic-bezier(.3,1.5,.5,1)', line: 'linear' };
+  const NS = 'http://www.w3.org/2000/svg';
+  const COPY = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'display', 'shape-rendering'];
+  let opt = {}, now = null, presses = 0;
+
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 ? r : null; };
+  const markOf = (b) => [...b.querySelectorAll('svg')].find((s) => visible(s)) || null;
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || (({ motion, effects }) => motion === 'off' || effects === 'off')(document.documentElement.dataset) || document.documentElement.classList.contains('nomotion') || !!opt.still?.();
+  const el = (name, at = {}) => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); return e; };
+
+  /** A copy of the logo that keeps today's colours, whatever theme gave them. */
+  function copyOf(svg) {
+    const g = el('g'); for (const c of svg.childNodes) if (c.nodeType === 1) g.append(c.cloneNode(true));
+    const from = [...svg.querySelectorAll('*')], to = [...g.querySelectorAll('*')];
+    from.forEach((f, i) => {
+      const s = getComputedStyle(f), t = to[i].style, busy = f.getAnimations().length > 0;
+      for (const p of COPY) t.setProperty(p, s.getPropertyValue(p));
+      if (!busy) { t.opacity = s.opacity; t.strokeDasharray = s.strokeDasharray; }
+      t.setProperty('animation', 'none', 'important'); t.setProperty('transition', 'none', 'important');
+    });
+    return g;
+  }
+
+  function stopLogo() {
+    if (!now) return; const n = now; now = null;
+    clearTimeout(n.timer); for (const a of n.anims) { try { a.cancel(); } catch { /* gone */ } }
+    n.stage.remove(); delete document.documentElement.dataset.lpOn;
+  }
+  /** Where the logo stands now; the layer goes with it. False when it is no longer there or something lies over it. */
+  function place(first) {
+    if (!now) return false; const n = now;
+    let b = n.button; if (!b.isConnected) b = n.button = [...document.querySelectorAll('[data-lp="logo"]')].find(visible) || b;
+    const svg = b.isConnected && markOf(b), r = svg && svg.getBoundingClientRect(); if (!r) return false;
+    const over = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!first && !(over && b.contains(over))) return false;
+    n.cam.setAttribute('transform', `translate(${r.left} ${r.top}) scale(${n.k}) translate(${-n.vb.x} ${-n.vb.y})`); return true;
+  }
+
+  /** While it plays: it follows the bar, and stops when the page is hidden, turned, or something opens over the logo. */
+  let watching = false;
+  function watch() {
+    if (watching) return; watching = true; const check = () => { if (now && !place()) stopLogo(); };
+    addEventListener('scroll', check, { passive: true, capture: true }); addEventListener('click', () => { if (now) requestAnimationFrame(check); }, true);
+    addEventListener('resize', stopLogo); addEventListener('pagehide', stopLogo); document.addEventListener('visibilitychange', () => { if (document.hidden) stopLogo(); });
+  }
+  /** Plays the logo in this button from its start. A second press starts it again. */
+  function playLogo(button = [...document.querySelectorAll('[data-lp="logo"]')].find(visible)) {
+    watch(); stopLogo(); const svg = button && markOf(button); if (!svg || document.hidden || !svg.animate) return false;
+    if (calm()) { svg.animate({ opacity: [1, 0.55, 1] }, { duration: 260 }); return true; }   // no movement: one short dim says that the press landed
+    const r = svg.getBoundingClientRect(), v = svg.viewBox.baseVal, vb = v && v.width ? { x: v.x, y: v.y, w: v.width, h: v.height } : { x: 0, y: 0, w: r.width, h: r.height };
+    const k = r.width / vb.w, W = document.documentElement.clientWidth, H = Math.min(innerHeight, Math.round(r.bottom + (SCENE.below ?? 2.4) * r.height));
+    const stage = el('svg', { width: W, height: H, 'aria-hidden': 'true', focusable: 'false' });
+    stage.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;pointer-events:none;z-index:9999;margin:0;contain:strict;display:block`;
+    const cam = el('g'), back = el('g'), m = copyOf(svg), front = el('g'); cam.append(back, m, front); stage.append(cam);
+    document.documentElement.append(stage); document.documentElement.dataset.lpOn = '';
+    const n = now = { button, stage, cam, k, vb, anims: [], timer: 0 }; place(true);
+    const nameEl = [...document.querySelectorAll('[data-lp="name"]')].find(visible), nr = nameEl?.getBoundingClientRect();
+    const X = (px) => (px - r.left) / k + vb.x, Y = (px) => (px - r.top) / k + vb.y, hour = new Date().getHours();
+    const kit = {
+      m, E: EASE, vb, k, press: presses++, hour, night: hour >= 18 || hour < 5,
+      box: { l: X(0), t: Y(0), r: X(W), b: Y(H) }, name: nr ? { l: X(nr.left), r: X(nr.right), t: Y(nr.top), b: Y(nr.bottom) } : null,
+      $: (s) => m.querySelector(s), $$: (s) => [...m.querySelectorAll(s)],
+      /** One movement: one per element and property. at and ms in milliseconds. The easing is for each step between two frames, never for the whole, so an offset is a real moment. */
+      an(e, frames, ms, at = 0, ease = EASE.io, more) { const f = Array.isArray(frames) ? frames.map((x) => ({ easing: ease, ...x })) : { easing: ease, ...frames }, a = e.animate(f, { duration: ms, delay: at, fill: 'both', ...more }); n.anims.push(a); return a; },
+      pin(e, x, y) { e.style.transformBox = 'view-box'; e.style.transformOrigin = `${x}px ${y}px`; return e; },
+      /** A group round these parts, in their place, so that they can move together. */
+      group(...parts) { const g = el('g'); parts = parts.flat().filter(Boolean); parts[0].before(g); g.append(...parts); return g; },
+      add(html, where = front) { const g = el('g'); g.innerHTML = html; where.append(g); return g; }, back, front,
+      /** The logo comes closer and goes back. It stays inside the screen. */
+      zoom(e, s, ms, inAt = 0.14, outAt = 0.84) {
+        const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2, dx = Math.max(0, X(3) - (cx - vb.w / 2 * s)), dy = Math.max(0, Y(3) - (cy - vb.h / 2 * s)), far = `translate(${dx}px,${dy}px) scale(${s})`;
+        kit.pin(e, cx, cy); return kit.an(e, [{ transform: 'none', easing: EASE.out }, { transform: far, offset: inAt }, { transform: far, offset: outAt, easing: EASE.io }, { transform: 'none' }], ms, 0, EASE.line);
+      },
+    };
+    let ms = 0; try { ms = SCENE.play(kit); } catch (err) { console.warn('logo', err); stopLogo(); return false; }   // a drawing that changed never costs the logo
+    n.timer = setTimeout(stopLogo, ms + 20); return true;
+  }
+
+  // ---- a quick box on a page (keep: a selector for boxes that stand once on their page, never one that belongs to a card, a person or a question) ----
+  const typed = new Map(); let held = [], asked = 0;
+  const sign = (f) => [f.id, f.className, f.placeholder, f.getAttribute('aria-label')].join('|');
+  function holdTyped() {
+    document.activeElement?.blur?.();   // a field that saves when you leave it saves now
+    if (opt.keep) for (const [f, v] of typed) if (f.isConnected && f.value === v && v && f.getClientRects().length) held = [...held.filter((x) => x.s !== sign(f)), { s: sign(f), v }];
+    typed.clear();
+  }
+  function giveBack() {
+    if (held.length) for (const f of document.querySelectorAll(opt.keep)) { if (f.value || !f.getClientRects().length) continue; const i = held.findIndex((x) => x.s === sign(f)); if (i < 0) continue; f.value = held.splice(i, 1)[0].v; f.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+
+  function press(e) {
+    const b = e.target.closest?.('[data-lp]');
+    if (!b) { if (held.length) setTimeout(giveBack, 80); return; }
+    if (b.dataset.lp === 'logo') { playLogo(b); return; }
+    if (b.dataset.lp !== 'name') return;
+    e.preventDefault(); if (now) stopLogo();
+    if (opt.atHome?.()) { (opt.top || (() => scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })))(); return; }
+    const open = Date.now() - asked > 6000 && opt.unsaved?.(); if (open) { asked = Date.now(); e.stopImmediatePropagation(); opt.tell?.(open); return; }   // words that only live on this page: say so, a second press leaves
+    holdTyped(); opt.home?.();
+  }
+  /** home: opens the app's home page. unsaved: a sentence when something typed here would be lost, shown by tell. atHome: true when it is open (then the name goes to its top). still: true when the app's own motion switch is off. */
+  function startLogoPlay(o = {}) {
+    const again = !!opt.home; opt = o; if (again) return;
+    document.addEventListener('click', press, true);
+    document.addEventListener('input', (e) => { if (e.isTrusted && opt.keep && e.target.matches?.(opt.keep)) typed.set(e.target, e.target.value); }, true);
+    addEventListener('popstate', () => setTimeout(giveBack, 80));
+  }
+
+  window.LogoPlay = { start: startLogoPlay, play: playLogo, stop: stopLogo };
+})();
+LogoPlay.start({ home: function(){ location.hash = '#home'; }, atHome: function(){ return !location.hash || location.hash === '#home'; } });
 function logoCheer(){ var r = document.documentElement; r.classList.remove('lg-cheer'); void r.offsetWidth; r.classList.add('lg-cheer'); setTimeout(function(){ r.classList.remove('lg-cheer'); }, 1100); }
 var gBack = Quiet.signInReturn({email:LS.get('lime.ghint') || ''});   /* back from Google? its answer leaves the address before the address is read */
 applyTheme();
