@@ -696,7 +696,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.1.2'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.2.0'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
@@ -3597,7 +3597,10 @@ function chrome(){
   }
   /* a new window, so an installed Citrus app can take it instead of opening inside Lime's window */
   if (FROM_CITRUS) chips.append(h('a', {class:'chip', href:CITRUS_URL + '?from=lime', target:'_blank', rel:'noopener', 'aria-label':'Back to Citrus Maxima (opens in a new window)'}, '\u2190 CITRUS'));
-  if (LS.get('lime.gconn') === '1' && !G.unavailable) chips.append(h('button', {class:'chip', type:'button', 'aria-label':gValid() ? 'Sync with Google Drive now' : 'Google sign-in expired: tap to reconnect', title:G.lastErr || (G.last ? 'Last sync ' + fmtDateTime(G.last) : ''), onclick:function(){ syncAll(true); }}, syncing ? 'SYNCING' : gValid() ? (G.lastErr ? 'SYNC !' : 'SYNC') : 'TAP TO SYNC'));
+  if (!G.unavailable){
+    var top = Quiet.topButton({signedIn:gValid(), syncing:!!syncing}), busy = top.word === 'Syncing…';
+    chips.append(h('button', {class:'chip' + (top.act === 'signin' && !busy && LS.get('lime.gconn') === '1' ? ' hot' : ''), type:'button', 'aria-label':top.act === 'signin' ? 'Sign in to Google Drive' : 'Sync with Google Drive now', title:G.lastErr || (G.last ? 'Last sync ' + fmtDateTime(G.last) : ''), onclick:function(){ if (navigator.onLine === false) return toast(Quiet.SAY.offline); syncAll(true); }}, (busy ? 'SYNCING' : top.word || (G.lastErr ? 'SYNC !' : 'SYNC')).toUpperCase()));
+  }
   chips.append(h('a', {class:'chip' + (route.name === 'me' ? ' hot' : ''), href:'#me', 'aria-label':'Me: progress and settings'}, 'ME'));
   if (chipFocus){ var cf = Array.prototype.find.call(chips.children, function(x){ return (x.getAttribute('aria-label') || x.textContent) === chipFocus; }); if (cf) cf.focus({preventScroll:true}); }
   var due = dueTotal();
@@ -4696,10 +4699,10 @@ function meView(){
   wrap.append(h('div', {class:'card', id:'keep-safe'}, h('h2', {class:'h-pix'}, 'KEEP IT SAFE'),
     h('p', {class:'sub'}, Local.fail ? 'This device is not saving progress right now (storage is full or blocked). Save a backup file before you close Lime.' : 'Connect Google Drive once: Lime then keeps your progress there and on your other devices, and reads your shifts from Opus.'),
     cloud ? h('p', null, h('strong', null, 'This page: '), cloud, Cloud.last ? ' Last: ' + fmtDateTime(Cloud.last) + '.' : '') : null,
-    h('p', null, h('strong', null, 'Google Drive: '), G.unavailable ? 'Google sign-in cannot open in this view. It works in the installed Lime app.' : (gValid() ? 'Connected.' : gConn ? 'Tap Sync to sign in again (Google tokens last an hour).' : 'Not connected.'), G.last ? ' Last sync: ' + fmtDateTime(G.last) + '.' : ''),
+    h('p', null, h('strong', null, 'Google Drive: '), G.unavailable ? 'Google sign-in cannot open in this view. It works in the installed Lime app.' : (gValid() ? 'Connected.' : gConn ? 'Signed out. One tap on Sign in and it syncs again.' : 'Not connected.'), G.last ? ' Last sync: ' + fmtDateTime(G.last) + '.' : ''),
     gValid() || G.shiftsAt ? h('p', null, h('strong', null, 'Shifts: '), G.shiftsNote ? G.shiftsNote + '.' : Object.keys(G.shiftDays || {}).length ? 'From Opus, ' + Object.keys(G.shiftDays).length + ' days. Today: ' + (dayLoad(keyOf()).kind === 'unknown' ? 'rota not loaded' : dayLoad(keyOf()).note || 'a free day') + '.' : 'Not read yet.') : null,
     G.lastErr ? h('p', {style:'color:var(--bad)'}, G.lastErr) : null,
-    h('div', {class:'row'}, h('button', {class:'btn small', onclick:function(){ syncAll(true); }}, gConn ? 'SYNC NOW' : 'CONNECT GOOGLE')),
+    h('div', {class:'row'}, h('button', {class:'btn small', onclick:function(){ syncAll(true); }}, gValid() ? 'SYNC NOW' : 'SIGN IN WITH GOOGLE')),
     toggle('Let Citrus plan Lime time', !!S.set.planTime, function(v){ S.set.planTime = v; save(); rerender(); }, 'Off: Citrus shows Lime but never books time for it. On: it suggests study blocks on days that have room.'),
     h('details', {class:'sub'}, h('summary', null, 'What Citrus sees'), h('pre', {class:'json', tabindex:'0', 'aria-label':'Status file preview'}, statusText), h('button', {class:'btn small ghost', onclick:function(){ copyText(statusText); }}, 'COPY STATUS JSON'))));
   var paste = h('textarea', {class:'paste', placeholder:'Paste a progress backup here, then press Merge.', 'aria-label':'Paste a progress backup'});
@@ -4839,66 +4842,238 @@ try { var keptShifts = JSON.parse(LS.get('lime.shifts') || 'null'); if (keptShif
 try { localStorage.removeItem('lime.gtok'); } catch(e){}   /* tokens saved by Lime 2.1 */
 function saveIds(){ LS.set('lime.gids', JSON.stringify(G.ids)); }
 function gValid(){ return !!G.token && Date.now() < G.exp - 60000; }
-/* ---- quiet.js, the same code as in every app of the family (change it everywhere or nowhere) ---- */
-// Google again without a tap. Its key lasts an hour; this fetches the next one in a hidden frame (Google's "prompt=none"): no window, no
-// screen, and nothing leaves the page. It works while this browser is signed in to Google, already said yes to the app, and lets Google
-// read its own cookies in a frame. When any of that is missing Google answers "no" at once and the app asks for a tap as before.
-// The frame comes back to this app's own address with the answer after the #; the short script at the top of index.html hands it over
-// and stops there, so the app never runs twice. The address is under "Authorized redirect URIs" of the shared client. Same file in every app.
-var quietRun = null, quietNo = 0;
-var QUIET_GRACE = 1200;   // the frame has loaded something that is not our own page: Google wants a screen, so don't wait for the whole deadline
-var quietBusy = () => !!quietRun;
+/* ---- signing in to Google: quiet.js, the same code in every Citrus app (change it everywhere or nowhere) ---- */
+/* made from quiet.js by make-global.py: change it there */
+var Quiet = (function () {
+// Signing in to Google, for every Citrus app. THE SAME FILE EVERYWHERE: change it in all the apps or in none.
+//
+// Google's key lasts an hour. There are three ways to the next one, tried in this order:
+//   1. The shared sign-in. After one sign-in in any of the apps, a small service on the owner's own site (yuzu.citrusgrove.dev/api/google/suite,
+//      code in the Yuzu repo: worker/suite.ts) keeps the lasting part, locked, in a cookie that no page can read, and hands out the next hour's
+//      key. No window, no tap, and it counts for all the apps on this device.
+//   2. The hidden frame (Google's "prompt=none"). Works in browsers that let Google read its own cookies in a frame; most phones don't.
+//   3. A tap: the page goes to Google and comes back. `tapSignIn` always shows Google's screen, never prompt=none, so a tap can't go in circles.
+// If the service can't be reached, 2 and 3 work without it (then for an hour at a time).
+//
+// An app uses it like this (its own google.js wraps it):
+//   start of the app, before the address is read:  const back = await signInReturn({ email })     → null | { ok: true, key } | { ok: false, message }
+//   a tap on Sign in, or on the top button:        const key = await tapSignIn({ clientId, scope, hint })   → the key, or the page leaves; throws an Error with a plain sentence
+//   an hour later, by itself:                      const key = await quietToken({ clientId, scope, hint })  → the key or null, never throws
+//   Sign out:                                      signOutShared(key)
+// A key is { access_token, exp, email, own }; email may be ''; own: true means this app is on another Google account than the shared sign-in.
+// Always pass the address this app already belongs to (email / hint): that is what keeps two accounts from being mixed up. The return address (this app's origin + "/") must be under "Authorized redirect URIs".
+// The short script at the top of index.html hands the frame's answer over and stops there, so the app never runs twice.
+
+const SERVICE = 'https://yuzu.citrusgrove.dev/api/google/suite', MARK = 'citrus_on', DOMAIN = 'citrusgrove.dev';
+const BACK = 'citrus.signin.back', DOWN = 'citrus.signin.down';
+const GOOGLE = 'https://accounts.google.com/o/oauth2/v2/auth?';
+/** What the one sign-in asks for: together, what all the apps need. (worker/suite.ts has the same list.) */
+const ALL = ['openid', ...['userinfo.email', 'drive', 'drive.file', 'drive.appdata', 'calendar'].map((x) => 'https://www.googleapis.com/auth/' + x)].join(' ');
+const SAY = {
+  offline: 'You are offline. Everything is safe on this device. Sign in when you are back online.',
+  stopped: 'The Google screen was closed before it finished. Nothing changed. Tap Sign in to try again.',
+  box: 'Google signed you in, but not every box was ticked. Tap Sign in again and tick them all.',
+  old: 'That answer from Google was for an earlier try. Tap Sign in again.',
+  late: 'Google said yes, but the sign-in did not finish. Tap Sign in once more.',
+  stuck: 'Google did not open. Check the connection and tap Sign in again.',
+  full: 'This device has no room left to start a sign-in. Free some space, then tap Sign in again.',
+  other: (now, was) => `You picked ${now}, but this app belongs to ${was}. Tap Sign in and pick ${was}. To change accounts, use Sign out in Settings first.`,
+  google: (e) => `Google could not sign you in (${e}). Tap Sign in to try again.`,
+};
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } } };
+const json = (s) => { try { return JSON.parse(s || 'null'); } catch { return null; } };
+const online = () => navigator.onLine !== false;
+const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = (n) => b64u(crypto.getRandomValues(new Uint8Array(n)));
+const same = (a, b) => !a || !b || a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Does this answer allow what the app needs? (The whole calendar also covers reading it.) */
+const allows = (got, need) => { const g = String(got || '').split(/\s+/); return need.split(/\s+/).every((x) => !/drive|calendar/.test(x) || g.includes(x) || (/calendar/.test(x) && g.includes('https://www.googleapis.com/auth/calendar'))); };
+const keyOf = (r) => ({ access_token: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000, email: r.email || '', own: r.why === 'account' });
+
+// ── the service
+// The marker cookie says which shared sign-in this device has: its id, or "out.<id>" after a sign-out that Google has not heard of yet.
+const mark = () => { try { return (document.cookie.split(/;\s*/).find((c) => c.startsWith(MARK + '=')) || '').slice(MARK.length + 1); } catch { return ''; } };
+const setMark = (v) => { try { document.cookie = `${MARK}=${v}; Domain=${DOMAIN}; Path=/; Max-Age=${v ? 15552000 : 0}; Secure; SameSite=Lax`; } catch {} };
+const isOut = (m) => m.startsWith('out.');
+/** Is there a shared sign-in on this device? (Known without a request, so an app used without Google never asks anybody.) */
+const sharedOn = () => !!mark() && !isOut(mark());
+/** One question to the service. → its answer, or { status: 'away' } when it did not give one. Never throws. */
+async function ask(path, body, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(SERVICE + path, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'content-type': 'application/json', 'x-requested-with': 'citrus' }, body: JSON.stringify(body), signal: ctl.signal }), j = await r.json(); return typeof j?.status === 'string' ? j : { status: 'away' }; }
+  catch { return { status: 'away' }; } finally { clearTimeout(t); }
+}
+/** Finish a sign-out at Google: now, or by whichever app is opened next with a connection. Never while somebody is signing in. */
+async function payOwed() {
+  const m = mark(); if (!isOut(m) || !online() || leaving || returning || Date.now() - (json(ls.get(BACK))?.at || 0) < 600000) return;
+  const r = await ask('/end', { id: m.slice(4) }, 10000); if (r.status === 'ok' && mark() === m) setMark('');
+}
+/** Sign out: at once on this device, for every app that shares the sign-in; then at Google, which ends it on the other devices too. An app on its own account ends only that. → true when it was the shared one */
+function signOutShared(key = null) {
+  const m = mark(); round++; failedAt = 0; ls.set(BACK, null);
+  if (m && !key?.own) { if (!isOut(m)) setMark('out.' + m); payOwed(); return true; }
+  else if (key?.access_token) try { fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: key.access_token }) }).catch(() => {}); } catch {}
+  return false;
+}
+
+// ── without a tap
+let run = null, failedAt = 0, awayAt = 0, failedMark = '', round = 0;   // round: goes up with every sign-out, so an answer already on its way is thrown away
+const GRACE = 1200;   // the frame has loaded something that is not our own page: Google wants a screen, so don't wait for the whole deadline
+const quietBusy = () => !!run;
 /** For tests and after a real sign-in: forget the last "no". */
-var quietReset = () => { quietNo = 0; };
-/** → { access_token, exp } or null. Never throws. After a "no" it stays quiet for ten minutes. */
-function quietToken({ clientId, scope, hint = '', address = location.origin + '/', timeout = 9000 }) {
-  if (quietRun) return quietRun;
-  if (!clientId || navigator.onLine === false || Date.now() - quietNo < 600000 || window.parent !== window) return Promise.resolve(null);
-  const state = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''), frame = document.createElement('iframe');
-  quietRun = new Promise((res) => {
-    const end = (v) => { clearTimeout(timer); removeEventListener('message', hear); frame.remove(); quietRun = null; if (!v) quietNo = Date.now(); res(v); };
+const quietReset = () => { failedAt = awayAt = 0; };
+/** → a key or null. Never throws. After a "no" it stays quiet for ten minutes (half a minute when the service was only out of reach). */
+function quietToken(o) {
+  if (run) return run;
+  if (!o.clientId || !online() || window.parent !== window || isOut(mark()) || (Date.now() - failedAt < 600000 && failedMark === mark()) || Date.now() - awayAt < 30000) return Promise.resolve(null);
+  return run = (async () => {
+    const mine = round, m = mark(); let r = null, away = false;
+    if (sharedOn()) {
+      const a = await ask('', {}, 8000); away = a.status === 'away' || a.status === 'error';
+      if (a.status === 'ok' && a.access_token && same(a.email, o.hint) && allows(a.scope, o.scope)) return mine === round && !isOut(mark()) ? keyOf(a) : null;
+      if (/^(invalid_grant|old|changed|twice|none)$/.test(a.why) && mark() === m) setMark('');   // it can't work any more; a newer one (another window) stays
+    }
+    r = await frame(o); if (!r) { if (away) awayAt = Date.now(); else { failedAt = Date.now(); failedMark = mark(); } }
+    return mine === round && !isOut(mark()) ? r : null;
+  })().catch(() => null).finally(() => { run = null; });
+}
+function frame({ clientId, scope, hint = '', address = location.origin + '/', timeout = 9000 }) {
+  const state = random(12), box = document.createElement('iframe');
+  return new Promise((res) => {
+    const end = (v) => { clearTimeout(timer); removeEventListener('message', hear); box.remove(); res(v); };
     const hear = (e) => {
-      if (e.origin !== location.origin || e.source !== frame.contentWindow || typeof e.data?.quiet !== 'string') return;
+      if (e.origin !== location.origin || e.source !== box.contentWindow || typeof e.data?.quiet !== 'string') return;
       const r = Object.fromEntries(new URLSearchParams(e.data.quiet));
-      end(r.state === state && r.access_token && scope.split(' ').every((x) => !/drive|calendar/.test(x) || String(r.scope || '').split(' ').includes(x)) ? { access_token: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 } : null);
+      end(r.state === state && r.access_token && allows(r.scope, scope) ? keyOf({ ...r, email: '' }) : null);
     };
     let timer = setTimeout(() => end(null), timeout);
-    frame.addEventListener('load', () => { clearTimeout(timer); timer = setTimeout(() => end(null), QUIET_GRACE); });
+    box.addEventListener('load', () => { clearTimeout(timer); timer = setTimeout(() => end(null), GRACE); });
     addEventListener('message', hear);
-    frame.hidden = true; frame.title = 'Google'; frame.setAttribute('aria-hidden', 'true');
-    frame.src = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: clientId, redirect_uri: address, response_type: 'token', scope, include_granted_scopes: 'true', prompt: 'none', state, ...(hint ? { login_hint: hint } : {}) });
-    document.body.append(frame);
+    box.hidden = true; box.title = 'Google'; box.setAttribute('aria-hidden', 'true');
+    box.src = GOOGLE + new URLSearchParams({ client_id: clientId, redirect_uri: address, response_type: 'token', scope, include_granted_scopes: 'true', prompt: 'none', state, ...(hint ? { login_hint: hint } : {}) });
+    document.body.append(box);
   });
-  return quietRun;
 }
 /** Keeps the key fresh while the app is on screen: five minutes before it ends, and when you come back to the app. */
 function keepFresh({ minutesLeft, renew }) {
-  const look = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false && minutesLeft() < 5) renew(); };
-  setInterval(look, 60000); document.addEventListener('visibilitychange', look); addEventListener('online', look);
+  const look = () => { if (document.visibilityState === 'visible' && online() && minutesLeft() < 5) renew(); };
+  setInterval(look, 60000); document.addEventListener('visibilitychange', look); addEventListener('online', () => { payOwed(); look(); });
+  payOwed();
 }
+
+// ── with a tap
+let leaving = null, returning = false;
+/**
+ * From a tap. → a key at once when another app is already signed in on this device; otherwise the page leaves for Google's own screen and the
+ * app starts again with `signInReturn`. Throws an Error with one plain sentence when neither happened, so no tap ends in nothing.
+ */
+function tapSignIn(o) { return leaving || (leaving = toGoogle(o).finally(() => { leaving = null; })); }
+async function toGoogle({ clientId, scope, hint = '' }) {
+  if (!clientId) throw new Error('Add the Google client ID in Settings first.');
+  if (!online()) throw new Error(SAY.offline);
+  const address = location.origin + '/';
+  // the service, unless it failed a sign-in in the last ten minutes. (Its answer also says whether it is there at all.)
+  let a = { status: 'away' };
+  if (Date.now() - (+ls.get(DOWN) || 0) > 600000) {
+    a = await ask('', {}, 5000);
+    if (a.status === 'ok' && a.access_token && same(a.email, hint) && allows(a.scope, scope)) { quietReset(); return keyOf(a); }
+  }
+  const lasting = ['ok', 'signin'].includes(a.status) && !!crypto.subtle, state = random(18), q = new URLSearchParams({ client_id: clientId, redirect_uri: address, state, ...(hint ? { login_hint: hint } : {}) });
+  const back = { state, at: Date.now(), search: location.search, hash: location.hash, scope };
+  if (lasting) {
+    back.verifier = random(48);
+    const c = b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(back.verifier))));
+    // "consent" is what makes Google hand out a sign-in that lasts
+    for (const [k, v] of Object.entries({ response_type: 'code', scope: ALL, access_type: 'offline', prompt: 'consent', code_challenge: c, code_challenge_method: 'S256' })) q.set(k, v);
+  } else for (const [k, v] of Object.entries({ response_type: 'token', scope, include_granted_scopes: 'true' })) q.set(k, v);   // no prompt: Google shows a screen only when it needs one
+  if (!ls.set(BACK, JSON.stringify(back))) throw new Error(SAY.full);
+  return new Promise((_, no) => {
+    // still here: Google did not open, or the way back was the back button (the browser then shows the old page again)
+    const over = (m) => { clearTimeout(t); removeEventListener('pageshow', shown); no(new Error(m)); }, shown = (e) => { if (e.persisted) over(SAY.stopped); };
+    const t = setTimeout(() => over(SAY.stuck), 20000); addEventListener('pageshow', shown);
+    go.to(GOOGLE + q);
+  });
+}
+/** Where a tap leads (a test puts its own here). */
+const go = { to: (u) => location.assign(u) };
+/** At the start, before the address is read: did Google just send us back? Wipes its answer from the address either way. */
+async function signInReturn({ email = '' } = {}) {
+  const hash = new URLSearchParams(location.hash.slice(1)), query = new URLSearchParams(location.search);
+  const r = hash.has('access_token') || (hash.has('error') && hash.has('state')) ? hash : (query.has('code') || query.has('error')) && query.has('state') ? query : null;
+  if (!r) return null;
+  const back = json(ls.get(BACK)), ours = !!back && back.state === r.get('state'), no = (message) => ({ ok: false, message });
+  history.replaceState(null, '', location.pathname + (ours ? (back.search || '') + (back.hash || '') : ''));
+  if (!ours) return no(SAY.old);   // somebody else's answer: a sign-in under way is left as it is
+  ls.set(BACK, null);
+  if (r.get('error')) return no(/access_denied|interaction|login|consent|account/.test(r.get('error')) ? SAY.stopped : SAY.google(r.get('error').replace(/[^\w .-]/g, '').slice(0, 60)));
+  returning = true;
+  try {
+    let a;
+    if (r.has('code')) {
+      if (!back.verifier) return no(SAY.old);
+      a = await ask('/start', { code: r.get('code'), verifier: back.verifier, expect: email }, 20000);
+      if (a.status === 'other') return no(SAY.other(a.email, email));
+      if (a.status === 'scope' && a.why !== 'more') return no(SAY.box);
+      // the service failed or is too busy: the next tap signs in without it, for an hour
+      if (!a.access_token) { if (a.status !== 'signin') ls.set(DOWN, String(Date.now())); return no(SAY.late); }
+    } else {
+      a = { ...Object.fromEntries(r), why: '', email: await whose(r.get('access_token')) };
+      if (!same(a.email, email)) return no(SAY.other(a.email, email));
+      if (isOut(mark())) setMark('');   // signed in again after a sign-out: the old one is forgotten (its cookie opens nothing without the marker)
+    }
+    if (!allows(a.scope, back.scope)) return no(SAY.box);
+    ls.set(DOWN, null); quietReset(); return { ok: true, key: keyOf(a) };
+  } finally { returning = false; }
+}
+/** Whose Google account a key is for; '' when Google can't say just now. */
+async function whose(accessToken) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try { const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + accessToken }, signal: ctl.signal }); return r.ok ? (await r.json())?.user?.emailAddress || '' : ''; } catch { return ''; } finally { clearTimeout(t); }
+}
+
+// ── the button at the top: the same words and the same press in every app
+/**
+ * → { word, act }. act 'signin': the press goes to `tapSignIn`; 'sync': it syncs; '': wait, it is on its way (or there is no connection).
+ * A press works also while the app is still trying by itself: nobody has to wait for that.
+ */
+function topButton({ signedIn, syncing = false }) {
+  if (!online()) return { word: 'Offline', act: '' };
+  if (leaving) return { word: 'Opening Google…', act: '' };
+  if (returning) return { word: 'Signing in…', act: '' };
+  if (signedIn) return { word: syncing || run ? 'Syncing…' : '', act: syncing ? '' : 'sync' };
+  return { word: run ? 'Syncing…' : 'Sign in', act: 'signin' };
+}
+/**
+ * Paints it: signed out, a pill with the word stands where the round arrow was. `before`: this app has been signed in (then the pill has colour);
+ * for somebody who never used Google it stays grey: an offer, not a warning, and nothing ever opens by itself. → the same as topButton
+ */
+function showTop(pill, arrow, { signedIn, before = false, syncing = false }) {
+  const t = topButton({ signedIn, syncing }), ask = !signedIn && !['Offline', 'Syncing…'].includes(t.word);
+  pill.hidden = !ask; pill.disabled = t.act !== 'signin'; if (ask) pill.textContent = t.word;
+  pill.classList.toggle('primary', before); pill.classList.toggle('ghost', !before); if (arrow) arrow.hidden = ask;
+  return t;
+}
+return { SAY, sharedOn, signOutShared, quietBusy, quietReset, quietToken, keepFresh, tapSignIn, go, signInReturn, topButton, showTop };
+})();
 /* ---- end of quiet.js ---- */
-function gKeep(tok, exp){ G.token = tok; G.exp = exp; LS.set('lime.gconn', '1'); if (!LS.get('lime.ghint')) gHint(); }
+function gKeep(key){ G.token = key.access_token; G.exp = key.exp; G.lastErr = ''; G.errKind = ''; LS.set('lime.gconn', '1'); if (key.email) LS.set('lime.ghint', key.email); else if (!LS.get('lime.ghint')) gHint(); }
+/* Google opens only from Lime's own address (not inside claude.ai, not from a file) */
+var G_HERE = location.protocol !== 'file:' && !/claude\.ai|claudeusercontent/.test(location.hostname);
+if (!G_HERE) G.unavailable = true;
 /* which Google account this is, so a phone with several accounts can renew by itself. Stays on this device. */
 function gHint(){ fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {headers:{Authorization:'Bearer ' + G.token}}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j && j.user && j.user.emailAddress) LS.set('lime.ghint', j.user.emailAddress); }).catch(function(){}); }
 function gQuiet(){
-  /* the next hour's key without a window or a tap; false when Google wants a screen (then the SYNC chip asks as before) */
-  if (LS.get('lime.gconn') !== '1' || G.unavailable || location.protocol === 'file:') return Promise.resolve(false);
-  return quietToken({clientId:G.clientId, scope:G.scope, hint:LS.get('lime.ghint') || ''}).then(function(r){ if (!r || LS.get('lime.gconn') !== '1') return false; gKeep(r.access_token, r.exp); return true; });
+  /* the next hour's key without a tap; false when Google wants a screen (then the chip at the top says SIGN IN) */
+  if (LS.get('lime.gconn') !== '1' || G.unavailable) return Promise.resolve(false);
+  var going = Quiet.quietToken({clientId:G.clientId, scope:G.scope, hint:LS.get('lime.ghint') || ''}); if (!gValid()) chrome();
+  return going.then(function(key){ if (key && LS.get('lime.gconn') === '1') gKeep(key); chrome(); return !!key; });
 }
-function gConnect(prompt){
-  /* called only from a tap (SYNC chip, SYNC NOW / CONNECT GOOGLE): phones block token pop-ups from timers */
-  return new Promise(async function(resolve, reject){
-    try {
-      if (window.__limeToken){ G.token = window.__limeToken; G.exp = Date.now() + 3600000; return resolve(); }
-      if (!(window.google && google.accounts && google.accounts.oauth2)) await loadScript('https://accounts.google.com/gsi/client', 8000);
-      var client = google.accounts.oauth2.initTokenClient({
-        client_id:G.clientId, scope:G.scope,
-        callback:function(r){ if (r.error) return reject(new Error(r.error)); gKeep(r.access_token, Date.now() + (r.expires_in || 3600) * 1000); resolve(); },
-        error_callback:function(e){ reject(new Error((e && e.type) || 'sign-in cancelled')); }
-      });
-      client.requestAccessToken({prompt: prompt == null ? '' : prompt});
-    } catch(e){ G.unavailable = true; reject(e); }
-  });
+function gConnect(){
+  /* only from a tap: signed in at once when another Citrus app is, or the page goes to Google and comes back (boot: signInReturn) */
+  if (window.__limeToken){ G.token = window.__limeToken; G.exp = Date.now() + 3600000; return Promise.resolve(); }
+  if (G.unavailable) return Promise.reject(new Error('Google sign-in is not available in this view.'));
+  persistLocal(); var going = Quiet.tapSignIn({clientId:G.clientId, scope:G.scope, hint:LS.get('lime.ghint') || ''}); chrome();
+  return going.then(gKeep);
 }
 var RATE_403 = /^(rateLimitExceeded|userRateLimitExceeded)$/;
 async function gapi(url, o){
@@ -5239,11 +5414,11 @@ function syncMessage(e){
   var m = e && e.message;
   G.errKind = m === 'offline' ? 'offline' : m === 'auth' ? 'auth' : 'error';
   if (m === 'offline') return 'Offline. Will retry.';
-  if (m === 'auth') return 'Tap Sync to sign in again.';
+  if (m === 'auth') return 'Tap Sign in at the top.';
   if (m === 'quota') return 'Your Google Drive is full. Free some space, then tap Sync.';
   if (m === 'busy') return 'Another device was syncing at the same time. Will retry.';
   if (m === 'plan') return 'Synced, but Citrus\'s plan.json could not be read.';
-  if (e && e.status === 403) return 'Google Drive refused access (' + (e.reason || '403') + '). Tap Sync to sign in again.';
+  if (e && e.status === 403) return 'Google Drive refused access (' + (e.reason || '403') + '). Tap Sign in at the top.';
   return 'Sync failed (' + m + ').';
 }
 var syncing = false;
@@ -5256,7 +5431,7 @@ async function syncAll(manual){
   }
   if (!gValid()){
     if (!manual) return;
-    try { await gConnect(''); } catch(e){ G.lastErr = G.unavailable ? 'Google sign-in is not available in this view.' : 'Sign-in did not finish.'; G.errKind = 'auth'; return rerender(); }
+    try { await gConnect(); } catch(e){ G.lastErr = e.message; G.errKind = 'auth'; toast(e.message); return rerender(); }
   }
   syncing = true; chrome();
   G.running = (async function(){
@@ -5284,7 +5459,7 @@ function syncHealth(){
   var last = G.last || 0, conn = LS.get('lime.gconn') === '1';
   if (G.unavailable) return {state:'off', text:'Google sign-in is not available in this view.', last:last};
   if (!gValid() && !conn && !G.last) return {state:'off', text:'Drive sync is off.', last:0};
-  if (!gValid()) return {state:'needs-tap', text:'Tap Sync to sign in to Google Drive' + (last ? ' (last sync ' + fmtDateTime(last) + ').' : '.'), last:last};
+  if (!gValid()) return {state:'needs-tap', text:'Tap Sign in to sync with Google Drive' + (last ? ' (last sync ' + fmtDateTime(last) + ').' : '.'), last:last};
   if (syncing) return {state:G.lastErr ? (G.errKind === 'offline' ? 'offline' : 'error') : 'ok', text:'Syncing…', last:last};
   if (G.lastErr) return {state:G.errKind === 'offline' ? 'offline' : G.errKind === 'auth' ? 'needs-tap' : 'error', text:G.lastErr, last:last};
   return {state:'ok', text:last ? 'Synced ' + fmtDateTime(last) + '.' : 'Connected. Not synced yet.', last:last};
@@ -5662,16 +5837,20 @@ document.addEventListener('pointerdown', function(){ if (S.set.ambience && !Snd.
 var LOGO_SVG = '<svg class="lg lg-b" viewBox="0 0 32 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="lg-br lg-bl" fill="currentColor"><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="2" y="11" width="1" height="1"/><rect x="2" y="12" width="1" height="1"/><rect x="2" y="13" width="1" height="1"/><rect x="2" y="14" width="1" height="1"/><rect x="3" y="15" width="1" height="1"/><rect x="4" y="15" width="1" height="1"/></g><g class="lg-br lg-brr" fill="currentColor"><rect x="28" y="3" width="1" height="1"/><rect x="27" y="3" width="1" height="1"/><rect x="29" y="4" width="1" height="1"/><rect x="29" y="5" width="1" height="1"/><rect x="29" y="6" width="1" height="1"/><rect x="29" y="7" width="1" height="1"/><rect x="30" y="8" width="1" height="1"/><rect x="31" y="9" width="1" height="1"/><rect x="30" y="10" width="1" height="1"/><rect x="29" y="11" width="1" height="1"/><rect x="29" y="12" width="1" height="1"/><rect x="29" y="13" width="1" height="1"/><rect x="29" y="14" width="1" height="1"/><rect x="28" y="15" width="1" height="1"/><rect x="27" y="15" width="1" height="1"/></g><rect x="6" y="9" width="1" height="1" fill="#24510a"/><rect x="6" y="10" width="1" height="1" fill="#24510a"/><rect x="7" y="6" width="1" height="1" fill="#24510a"/><rect x="7" y="7" width="1" height="1" fill="#24510a"/><rect x="7" y="8" width="1" height="1" fill="#24510a"/><rect x="7" y="9" width="1" height="1" fill="#4e8f12"/><rect x="7" y="10" width="1" height="1" fill="#4e8f12"/><rect x="7" y="11" width="1" height="1" fill="#24510a"/><rect x="7" y="12" width="1" height="1" fill="#24510a"/><rect x="7" y="13" width="1" height="1" fill="#24510a"/><rect x="8" y="4" width="1" height="1" fill="#24510a"/><rect x="8" y="5" width="1" height="1" fill="#24510a"/><rect x="8" y="6" width="1" height="1" fill="#4e8f12"/><rect x="8" y="7" width="1" height="1" fill="#4e8f12"/><rect x="8" y="8" width="1" height="1" fill="#4e8f12"/><rect x="8" y="9" width="1" height="1" fill="#8BD122"/><rect x="8" y="10" width="1" height="1" fill="#8BD122"/><rect x="8" y="11" width="1" height="1" fill="#4e8f12"/><rect x="8" y="12" width="1" height="1" fill="#4e8f12"/><rect x="8" y="13" width="1" height="1" fill="#4e8f12"/><rect x="8" y="14" width="1" height="1" fill="#24510a"/><rect x="8" y="15" width="1" height="1" fill="#24510a"/><rect x="9" y="3" width="1" height="1" fill="#24510a"/><rect x="9" y="4" width="1" height="1" fill="#4e8f12"/><rect x="9" y="5" width="1" height="1" fill="#4e8f12"/><rect x="9" y="6" width="1" height="1" fill="#8BD122"/><rect x="9" y="7" width="1" height="1" fill="#8BD122"/><rect x="9" y="8" width="1" height="1" fill="#D4EE96"/><rect x="9" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="9" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="9" y="11" width="1" height="1" fill="#D4EE96"/><rect x="9" y="12" width="1" height="1" fill="#8BD122"/><rect x="9" y="13" width="1" height="1" fill="#8BD122"/><rect x="9" y="14" width="1" height="1" fill="#4e8f12"/><rect x="9" y="15" width="1" height="1" fill="#4e8f12"/><rect x="9" y="16" width="1" height="1" fill="#24510a"/><rect x="10" y="2" width="1" height="1" fill="#24510a"/><rect x="10" y="3" width="1" height="1" fill="#4e8f12"/><rect x="10" y="4" width="1" height="1" fill="#4e8f12"/><rect x="10" y="5" width="1" height="1" fill="#8BD122"/><rect x="10" y="6" width="1" height="1" fill="#D4EE96"/><rect x="10" y="7" width="1" height="1" fill="#D4EE96"/><rect x="10" y="8" width="1" height="1" fill="#D4EE96"/><rect x="10" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="10" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="10" y="11" width="1" height="1" fill="#D4EE96"/><rect x="10" y="12" width="1" height="1" fill="#D4EE96"/><rect x="10" y="13" width="1" height="1" fill="#D4EE96"/><rect x="10" y="14" width="1" height="1" fill="#8BD122"/><rect x="10" y="15" width="1" height="1" fill="#4e8f12"/><rect x="10" y="16" width="1" height="1" fill="#4e8f12"/><rect x="10" y="17" width="1" height="1" fill="#24510a"/><rect x="11" y="2" width="1" height="1" fill="#24510a"/><rect x="11" y="3" width="1" height="1" fill="#4e8f12"/><rect x="11" y="4" width="1" height="1" fill="#8BD122"/><rect x="11" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="6" width="1" height="1" fill="#D4EE96"/><rect x="11" y="7" width="1" height="1" fill="#D4EE96"/><rect x="11" y="8" width="1" height="1" fill="#D4EE96"/><rect x="11" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="11" width="1" height="1" fill="#D4EE96"/><rect x="11" y="12" width="1" height="1" fill="#D4EE96"/><rect x="11" y="13" width="1" height="1" fill="#D4EE96"/><rect x="11" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="11" y="15" width="1" height="1" fill="#8BD122"/><rect x="11" y="16" width="1" height="1" fill="#4e8f12"/><rect x="11" y="17" width="1" height="1" fill="#24510a"/><rect x="12" y="1" width="1" height="1" fill="#24510a"/><rect x="12" y="2" width="1" height="1" fill="#4e8f12"/><rect x="12" y="3" width="1" height="1" fill="#8BD122"/><rect x="12" y="4" width="1" height="1" fill="#D4EE96"/><rect x="12" y="5" width="1" height="1" fill="#D4EE96"/><rect x="12" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="7" width="1" height="1" fill="#D4EE96"/><rect x="12" y="8" width="1" height="1" fill="#D4EE96"/><rect x="12" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="11" width="1" height="1" fill="#D4EE96"/><rect x="12" y="12" width="1" height="1" fill="#D4EE96"/><rect x="12" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="12" y="14" width="1" height="1" fill="#D4EE96"/><rect x="12" y="15" width="1" height="1" fill="#D4EE96"/><rect x="12" y="16" width="1" height="1" fill="#8BD122"/><rect x="12" y="17" width="1" height="1" fill="#4e8f12"/><rect x="12" y="18" width="1" height="1" fill="#24510a"/><rect x="13" y="1" width="1" height="1" fill="#24510a"/><rect x="13" y="2" width="1" height="1" fill="#4e8f12"/><rect x="13" y="3" width="1" height="1" fill="#8BD122"/><rect x="13" y="4" width="1" height="1" fill="#D4EE96"/><rect x="13" y="5" width="1" height="1" fill="#D4EE96"/><rect x="13" y="6" width="1" height="1" fill="#D4EE96"/><rect x="13" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="8" width="1" height="1" fill="#D4EE96"/><rect x="13" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="11" width="1" height="1" fill="#D4EE96"/><rect x="13" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="13" y="13" width="1" height="1" fill="#D4EE96"/><rect x="13" y="14" width="1" height="1" fill="#D4EE96"/><rect x="13" y="15" width="1" height="1" fill="#D4EE96"/><rect x="13" y="16" width="1" height="1" fill="#8BD122"/><rect x="13" y="17" width="1" height="1" fill="#4e8f12"/><rect x="13" y="18" width="1" height="1" fill="#24510a"/><rect x="14" y="1" width="1" height="1" fill="#24510a"/><rect x="14" y="2" width="1" height="1" fill="#4e8f12"/><rect x="14" y="3" width="1" height="1" fill="#D4EE96"/><rect x="14" y="4" width="1" height="1" fill="#D4EE96"/><rect x="14" y="5" width="1" height="1" fill="#D4EE96"/><rect x="14" y="6" width="1" height="1" fill="#D4EE96"/><rect x="14" y="7" width="1" height="1" fill="#D4EE96"/><rect x="14" y="8" width="1" height="1" fill="#F6FCE4"/><rect x="14" y="9" width="1" height="1" fill="#3f7a10"/><rect x="14" y="10" width="1" height="1" fill="#3f7a10"/><rect x="14" y="11" width="1" height="1" fill="#F6FCE4"/><rect x="14" y="12" width="1" height="1" fill="#D4EE96"/><rect x="14" y="13" width="1" height="1" fill="#D4EE96"/><rect x="14" y="14" width="1" height="1" fill="#D4EE96"/><rect x="14" y="15" width="1" height="1" fill="#D4EE96"/><rect x="14" y="16" width="1" height="1" fill="#D4EE96"/><rect x="14" y="17" width="1" height="1" fill="#4e8f12"/><rect x="14" y="18" width="1" height="1" fill="#24510a"/><rect x="15" y="0" width="1" height="1" fill="#24510a"/><rect x="15" y="1" width="1" height="1" fill="#4e8f12"/><rect x="15" y="2" width="1" height="1" fill="#8BD122"/><rect x="15" y="3" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="4" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="8" width="1" height="1" fill="#3f7a10"/><rect x="15" y="9" width="1" height="1" fill="#3f7a10"/><rect x="15" y="10" width="1" height="1" fill="#3f7a10"/><rect x="15" y="11" width="1" height="1" fill="#3f7a10"/><rect x="15" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="15" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="16" width="1" height="1" fill="#F6FCE4"/><rect x="15" y="17" width="1" height="1" fill="#8BD122"/><rect x="15" y="18" width="1" height="1" fill="#4e8f12"/><rect x="15" y="19" width="1" height="1" fill="#24510a"/><rect x="16" y="0" width="1" height="1" fill="#24510a"/><rect x="16" y="1" width="1" height="1" fill="#4e8f12"/><rect x="16" y="2" width="1" height="1" fill="#8BD122"/><rect x="16" y="3" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="4" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="8" width="1" height="1" fill="#3f7a10"/><rect x="16" y="9" width="1" height="1" fill="#3f7a10"/><rect x="16" y="10" width="1" height="1" fill="#3f7a10"/><rect x="16" y="11" width="1" height="1" fill="#3f7a10"/><rect x="16" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="15" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="16" width="1" height="1" fill="#F6FCE4"/><rect x="16" y="17" width="1" height="1" fill="#8BD122"/><rect x="16" y="18" width="1" height="1" fill="#4e8f12"/><rect x="16" y="19" width="1" height="1" fill="#24510a"/><rect x="17" y="1" width="1" height="1" fill="#24510a"/><rect x="17" y="2" width="1" height="1" fill="#4e8f12"/><rect x="17" y="3" width="1" height="1" fill="#D4EE96"/><rect x="17" y="4" width="1" height="1" fill="#D4EE96"/><rect x="17" y="5" width="1" height="1" fill="#D4EE96"/><rect x="17" y="6" width="1" height="1" fill="#D4EE96"/><rect x="17" y="7" width="1" height="1" fill="#D4EE96"/><rect x="17" y="8" width="1" height="1" fill="#F6FCE4"/><rect x="17" y="9" width="1" height="1" fill="#3f7a10"/><rect x="17" y="10" width="1" height="1" fill="#3f7a10"/><rect x="17" y="11" width="1" height="1" fill="#F6FCE4"/><rect x="17" y="12" width="1" height="1" fill="#D4EE96"/><rect x="17" y="13" width="1" height="1" fill="#D4EE96"/><rect x="17" y="14" width="1" height="1" fill="#D4EE96"/><rect x="17" y="15" width="1" height="1" fill="#D4EE96"/><rect x="17" y="16" width="1" height="1" fill="#D4EE96"/><rect x="17" y="17" width="1" height="1" fill="#4e8f12"/><rect x="17" y="18" width="1" height="1" fill="#24510a"/><rect x="18" y="1" width="1" height="1" fill="#24510a"/><rect x="18" y="2" width="1" height="1" fill="#4e8f12"/><rect x="18" y="3" width="1" height="1" fill="#8BD122"/><rect x="18" y="4" width="1" height="1" fill="#D4EE96"/><rect x="18" y="5" width="1" height="1" fill="#D4EE96"/><rect x="18" y="6" width="1" height="1" fill="#D4EE96"/><rect x="18" y="7" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="8" width="1" height="1" fill="#D4EE96"/><rect x="18" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="18" y="12" width="1" height="1" fill="#F6FCE4"/><rect x="18" y="13" width="1" height="1" fill="#D4EE96"/><rect x="18" y="14" width="1" height="1" fill="#D4EE96"/><rect x="18" y="15" width="1" height="1" fill="#D4EE96"/><rect x="18" y="16" width="1" height="1" fill="#8BD122"/><rect x="18" y="17" width="1" height="1" fill="#4e8f12"/><rect x="18" y="18" width="1" height="1" fill="#24510a"/><rect x="19" y="1" width="1" height="1" fill="#24510a"/><rect x="19" y="2" width="1" height="1" fill="#4e8f12"/><rect x="19" y="3" width="1" height="1" fill="#8BD122"/><rect x="19" y="4" width="1" height="1" fill="#D4EE96"/><rect x="19" y="5" width="1" height="1" fill="#D4EE96"/><rect x="19" y="6" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="7" width="1" height="1" fill="#D4EE96"/><rect x="19" y="8" width="1" height="1" fill="#D4EE96"/><rect x="19" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="19" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="19" y="13" width="1" height="1" fill="#F6FCE4"/><rect x="19" y="14" width="1" height="1" fill="#D4EE96"/><rect x="19" y="15" width="1" height="1" fill="#D4EE96"/><rect x="19" y="16" width="1" height="1" fill="#8BD122"/><rect x="19" y="17" width="1" height="1" fill="#4e8f12"/><rect x="19" y="18" width="1" height="1" fill="#24510a"/><rect x="20" y="2" width="1" height="1" fill="#24510a"/><rect x="20" y="3" width="1" height="1" fill="#4e8f12"/><rect x="20" y="4" width="1" height="1" fill="#8BD122"/><rect x="20" y="5" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="6" width="1" height="1" fill="#D4EE96"/><rect x="20" y="7" width="1" height="1" fill="#D4EE96"/><rect x="20" y="8" width="1" height="1" fill="#D4EE96"/><rect x="20" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="13" width="1" height="1" fill="#ff7a1a"/><rect x="20" y="14" width="1" height="1" fill="#F6FCE4"/><rect x="20" y="15" width="1" height="1" fill="#8BD122"/><rect x="20" y="16" width="1" height="1" fill="#4e8f12"/><rect x="20" y="17" width="1" height="1" fill="#24510a"/><rect x="21" y="2" width="1" height="1" fill="#24510a"/><rect x="21" y="3" width="1" height="1" fill="#4e8f12"/><rect x="21" y="4" width="1" height="1" fill="#4e8f12"/><rect x="21" y="5" width="1" height="1" fill="#8BD122"/><rect x="21" y="6" width="1" height="1" fill="#D4EE96"/><rect x="21" y="7" width="1" height="1" fill="#D4EE96"/><rect x="21" y="8" width="1" height="1" fill="#D4EE96"/><rect x="21" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="21" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="21" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="12" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="13" width="1" height="1" fill="#ff7a1a"/><rect x="21" y="14" width="1" height="1" fill="#8BD122"/><rect x="21" y="15" width="1" height="1" fill="#4e8f12"/><rect x="21" y="16" width="1" height="1" fill="#4e8f12"/><rect x="21" y="17" width="1" height="1" fill="#24510a"/><rect x="22" y="3" width="1" height="1" fill="#24510a"/><rect x="22" y="4" width="1" height="1" fill="#4e8f12"/><rect x="22" y="5" width="1" height="1" fill="#4e8f12"/><rect x="22" y="6" width="1" height="1" fill="#8BD122"/><rect x="22" y="7" width="1" height="1" fill="#8BD122"/><rect x="22" y="8" width="1" height="1" fill="#D4EE96"/><rect x="22" y="9" width="1" height="1" fill="#F6FCE4"/><rect x="22" y="10" width="1" height="1" fill="#F6FCE4"/><rect x="22" y="11" width="1" height="1" fill="#ff7a1a"/><rect x="22" y="12" width="1" height="1" fill="#8BD122"/><rect x="22" y="13" width="1" height="1" fill="#8BD122"/><rect x="22" y="14" width="1" height="1" fill="#4e8f12"/><rect x="22" y="15" width="1" height="1" fill="#4e8f12"/><rect x="22" y="16" width="1" height="1" fill="#24510a"/><rect x="23" y="4" width="1" height="1" fill="#24510a"/><rect x="23" y="5" width="1" height="1" fill="#24510a"/><rect x="23" y="6" width="1" height="1" fill="#4e8f12"/><rect x="23" y="7" width="1" height="1" fill="#4e8f12"/><rect x="23" y="8" width="1" height="1" fill="#4e8f12"/><rect x="23" y="9" width="1" height="1" fill="#8BD122"/><rect x="23" y="10" width="1" height="1" fill="#8BD122"/><rect x="23" y="11" width="1" height="1" fill="#4e8f12"/><rect x="23" y="12" width="1" height="1" fill="#4e8f12"/><rect x="23" y="13" width="1" height="1" fill="#4e8f12"/><rect x="23" y="14" width="1" height="1" fill="#24510a"/><rect x="23" y="15" width="1" height="1" fill="#24510a"/><rect x="24" y="6" width="1" height="1" fill="#24510a"/><rect x="24" y="7" width="1" height="1" fill="#24510a"/><rect x="24" y="8" width="1" height="1" fill="#24510a"/><rect x="24" y="9" width="1" height="1" fill="#4e8f12"/><rect x="24" y="10" width="1" height="1" fill="#4e8f12"/><rect x="24" y="11" width="1" height="1" fill="#24510a"/><rect x="24" y="12" width="1" height="1" fill="#24510a"/><rect x="24" y="13" width="1" height="1" fill="#24510a"/><rect x="25" y="9" width="1" height="1" fill="#24510a"/><rect x="25" y="10" width="1" height="1" fill="#24510a"/><g class="lg-hand" style="transform-origin:16px 10px"><rect x="15.5" y="3" width="1" height="7" fill="#17230E"/></g></svg>';
 document.getElementById('logo').innerHTML = LOGO_SVG;
 function logoCheer(){ var r = document.documentElement; r.classList.remove('lg-cheer'); void r.offsetWidth; r.classList.add('lg-cheer'); setTimeout(function(){ r.classList.remove('lg-cheer'); }, 1100); }
+var gBack = Quiet.signInReturn({email:LS.get('lime.ghint') || ''});   /* back from Google? its answer leaves the address before the address is read */
 applyTheme();
 EXAM = examLoad();   /* a reload resumes an exam attempt (onRoute drops it unless the page is that exam) */
 onRoute();
 cloudInit();
-if (location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.hostname)) loadScript('https://accounts.google.com/gsi/client', 15000).catch(function(){});
-if (gValid()) setTimeout(function(){ syncAll(false); }, 1500);
-else setTimeout(function(){ gQuiet().then(function(ok){ if (ok) syncAll(false); }); }, 1500);
-keepFresh({minutesLeft:function(){ return LS.get('lime.gconn') === '1' ? (G.exp - Date.now()) / 60000 : 60; }, renew:function(){ var was = gValid(); gQuiet().then(function(ok){ if (ok && !was) syncAll(false); }); }});
+gBack.then(function(b){
+  if (b && b.ok){ gKeep(b.key); chrome(); toast('Signed in'); return syncAll(true); }
+  if (b){ G.lastErr = b.message; G.errKind = 'auth'; toast(b.message); return rerender(); }
+  if (gValid()) return void setTimeout(function(){ syncAll(false); }, 1500);
+  setTimeout(function(){ gQuiet().then(function(ok){ if (ok) syncAll(false); }); }, 300);
+});
+Quiet.keepFresh({minutesLeft:function(){ return LS.get('lime.gconn') === '1' ? (G.exp - Date.now()) / 60000 : 60; }, renew:function(){ var was = gValid(); gQuiet().then(function(ok){ if (ok && !was) syncAll(false); }); }});
 setInterval(function(){ if (gValid() && document.visibilityState === 'visible') syncAll(false); }, 5 * 60000);
-window.__lime = {state:function(){ return S; }, mergeState:mergeState, buildStatus:buildStatus, G:G, syncAll:syncAll, syncHealth:syncHealth, schedule:schedule, Py:Py, lp:lp, LESSONS:LESSONS, CITY:CITY, DIST:DIST, unlocked:unlocked, redoPick:redoPick, redoState:redoState, lpLine:lpLine, endingLink:endingLink, trackPct:trackPct, nextLesson:nextLesson, reviewPlan:reviewPlan, cardList:cardList, termCard:termCard, ivlLabel:ivlLabel,
+window.__lime = {quiet:Quiet, state:function(){ return S; }, mergeState:mergeState, buildStatus:buildStatus, G:G, syncAll:syncAll, syncHealth:syncHealth, schedule:schedule, Py:Py, lp:lp, LESSONS:LESSONS, CITY:CITY, DIST:DIST, unlocked:unlocked, redoPick:redoPick, redoState:redoState, lpLine:lpLine, endingLink:endingLink, trackPct:trackPct, nextLesson:nextLesson, reviewPlan:reviewPlan, cardList:cardList, termCard:termCard, ivlLabel:ivlLabel,
   setState:function(s){ S = normalise(s); S.devId = DEV; persistLocal(); rerender(); },
   normalise:normalise, blank:blank, Cloud:Cloud, Local:Local, sameData:sameData, cloudPush:cloudPush, DEV:DEV, stampLocal:stampLocal};
 Object.assign(window.__lime, {normOut:normOut, predCheck:predCheck, predDone:predDone, teachWords:teachWords, teachDone:teachDone});   /* d05 hooks */

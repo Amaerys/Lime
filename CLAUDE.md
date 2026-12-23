@@ -39,7 +39,7 @@ Go back: Cloudflare > Worker `lime` > Deployments > Rollback, or `git revert` an
 ## 5. What must never change
 - The keys and tag above, and the id of every lesson, exercise, prediction, card and term. Progress hangs on them. New items get new ids; a deleted id is never used again.
 - `base-py.json`. The build reports "FROZEN ANSWER CHANGED" if one of its answers moves.
-- The Google client id (`G.clientId`, shared by the family). Lime uses Google's window, so the client needs `https://lime.citrusgrove.dev` as a JavaScript origin and no redirect address.
+- The Google client id (`G.clientId`, shared by the family). Signing in is a full page: Google comes back to `https://lime.citrusgrove.dev/`, which must be under "Authorized redirect URIs". Never change the id: the Drive folders belong to it.
 - The Google token stays in memory. The learner's own Python could read localStorage.
 - No streaks or points sent to Citrus unless the owner switched them on; no nagging after time away.
 - This repo is public: no personal data.
@@ -58,7 +58,7 @@ Go back: Cloudflare > Worker `lime` > Deployments > Rollback, or `git revert` an
 
 ## 7. If X breaks, look at Y
 - **Will not sync:** the line on Home and in Me says why (`syncHealth`, `syncMessage`). Then `gSyncState`, `putJson`.
-- **Asks for Google again:** the token is only in memory. Since 3.1.1 `quiet.js` (inside `source/app.html`, the same code in every app of the family) fetches a new one in a hidden frame at each start and before the hour ends; the one-line script in the head (`build_pwa.py`) hands Google's answer to it. A tap on Sync is only needed when that fails: the browser blocks Google's cookies in frames, or Google wants its yes again. `node source/tests/quiet.mjs`.
+- **Asks for Google again:** the token is only in memory. Since 3.2.0 one sign-in counts for the whole family: `quiet.js` (inside `source/app.html` as `Quiet`, the same code in every app: change it everywhere or nowhere) asks the small service at `yuzu.citrusgrove.dev/api/google/suite` (Yuzu repo, `worker/suite.ts`) for the next hour's token, at each start and before the hour ends. If the service is away it tries a hidden frame, then the SIGN IN button at the top, as before. The one-line script in the head (`build_pwa.py`) hands the frame's answer over. `node --experimental-strip-types source/tests/signin.mjs` (needs jsdom, the hand-over folder and the Yuzu repo); `quiet.mjs` tests only the hidden frame.
 - **Old version showing:** the yellow "UPDATE READY" button waits for a tap; it looks again each time the app is opened.
 - **White page:** run `make.sh` and `release.mjs`; the browser console names the line in the built `index.html`, find the same text in `source/app.html`.
 - **Python does not run:** `vendor/brython/` missing from the site, or `BRYTHON_BASE`. A loop that never ends is stopped by the runner on purpose.
