@@ -15,6 +15,7 @@ Lime teaches programming and computer science inside a story, the clockwork city
 - `source/build.py` checks every lesson and writes `out/content.json`; `assemble.py` puts content and runner into the page; `build_pwa.py` adds manifest, icons, service worker and `_headers`.
 - Parts of `app.html` added in 3.2: `foldable`, `UI` (folds and tabs), `buildTale` and `taleBtn` (line by line), `whyDiff`, `taskState` and `skillState` (how solid), `currentLesson`, `glance`, `quizView` and `otherNumbers` (mixed rounds). In `runner.py`: `_Work` works out the sums on a line.
 - `source/TESTS.md`: how to write exercise checks. Read it before touching a lesson.
+- `FEEDBACK` in `source/app.html` (24/12/2026, shared by all the apps, put in by a script, never edited here): "Needs a fix or an idea", the last thing in Settings and a row in the hold menus. It keeps a line (and a picture) here and sends it to the owner's own Drive, tag `citrusFeedback`; Claude reads it only when the owner asks. The apps never call Claude. Its key is `lime.feedback`.
 
 ## 3. Run it, test it, release it
 ```
