@@ -782,7 +782,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.4.0'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.4.1'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
@@ -5872,6 +5872,7 @@ async function healTwins(dir){
   for (var e = 0; e < tops.length; e++) if (keep.indexOf(tops[e].id) < 0 && await isEmptyFolder(tops[e].id)) await trashFile(tops[e].id);
 }
 async function gSyncState(){
+  var sentN = unsent.n;
   var dir = await limeDir();
   G.changed = false;
   if (G.heal) await healTwins(dir);
@@ -5884,7 +5885,7 @@ async function gSyncState(){
     if (r.moved){ await sleep(200 + Math.random() * 400); continue; }
     var now = (await findAll('state.json', dir, false)).sort(byNewest)[0];
     if (now && now.appProperties && now.appProperties.h === r.h){
-      G.syncedH = r.h; G.synced = true;
+      G.syncedH = r.h; G.synced = true; markSent(sentN);
       if (G.changed) rerenderSoft();
       return;
     }
@@ -6013,13 +6014,18 @@ function syncHealth(){
   var last = G.last || 0, conn = LS.get('lime.gconn') === '1';
   if (G.unavailable) return {state:'off', text:'Google sign-in is not available in this view.', last:last};
   if (!gValid() && !conn && !G.last) return {state:'off', text:'Drive sync is off.', last:0};
-  if (!gValid()) return {state:'needs-tap', text:'Tap Sign in to sync with Google Drive' + (last ? ' (last sync ' + fmtDateTime(last) + ').' : '.'), last:last};
+  if (!gValid()) return {state:'needs-tap', text:(unsent.on ? 'Not sent yet, safe on this device. ' : '') + 'Tap Sign in to sync with Google Drive' + (last ? ' (last sync ' + fmtDateTime(last) + ').' : '.'), last:last};
   if (syncing) return {state:G.lastErr ? (G.errKind === 'offline' ? 'offline' : 'error') : 'ok', text:'Syncing…', last:last};
   if (G.lastErr) return {state:G.errKind === 'offline' ? 'offline' : G.errKind === 'auth' ? 'needs-tap' : 'error', text:G.lastErr, last:last};
+  if (unsent.on) return {state:'ok', text:'Not sent yet, safe on this device. It goes to Drive within half a minute.', last:last};
   return {state:'ok', text:last ? 'Synced ' + fmtDateTime(last) + '.' : 'Connected. Not synced yet.', last:last};
 }
 var syncTimer = null, driveTimer = null;
+/* what Drive hasn't got yet: kept on the device, so SYNC never says "Synced" while something waits, not even after the app was closed */
+var unsent = {n:0, on:LS.get('lime.unsent') === '1'};
+function markSent(n){ if (n !== unsent.n) return; unsent.on = false; LS.del ? LS.del('lime.unsent') : LS.set('lime.unsent', ''); }
 function queueSync(){
+  if (LS.get('lime.gconn') === '1'){ unsent.n++; if (!unsent.on){ unsent.on = true; LS.set('lime.unsent', '1'); } }
   clearTimeout(syncTimer); syncTimer = setTimeout(cloudPush, 1500);
   clearTimeout(driveTimer); if (gValid()) driveTimer = setTimeout(function(){ syncAll(false); }, 30000);
 }
