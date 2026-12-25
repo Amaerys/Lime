@@ -765,7 +765,7 @@ details.cheatcard>summary{cursor:pointer;min-height:32px;display:flex;align-item
 details.cheatcard[open]>summary{margin-bottom:8px}
 /* ───── the tablet (25/12/2026: a Galaxy Tab S8 Ultra is 1480 x 924 sideways, 924 x 1480 upright, about 735 and 985 in split screen).
    Everything here is between 900 and 1599 px, so the phone and the monitor keep their own page */
-@media (min-width:900px) and (max-width:1199px){   /* upright: the menu is a slim column of pictures with their names */
+@media (min-width:900px) and (min-height:600px) and (max-width:1199px),(min-width:970px) and (max-width:1199px){   /* upright (a phone turned sideways is about 915 x 412 and keeps its page): the menu is a slim column of pictures with their names */
   .app{grid-template-columns:92px minmax(0,1fr);column-gap:18px;--readw:none}
   .nav{padding:6px} .nav a{flex-direction:column;justify-content:center;gap:6px;min-height:64px;padding:8px 2px} .nav a svg{width:26px;height:26px}
   .nav .badge{position:absolute;margin:0;top:2px;right:4px} .nav a[aria-current="page"]::before{position:absolute;margin:0;top:4px;right:4px}

@@ -1,10 +1,10 @@
 /* Lime service worker: offline shell, cache-first; a new version waits until the user taps Update. */
-const VERSION = '3.6.0-9b8c6e62eb';
+const VERSION = '3.6.0-15ffe8413b';
 const SHELL = 'lime-shell-' + VERSION;
 const FONTS = 'lime-fonts';
 /* every file and the start of its SHA-256. In the minute after a release a server may still hand out old files beside new ones:
    a release is taken whole or not at all. The page has no sum (a proxy may add to it), it must carry the release's name. */
-const FILES = {"./": "has:content=\"dd38e24451\"", "manifest.webmanifest": "7840b88aa3a813c3", "icons/icon-192.png": "52686e1ea54d0472", "icons/icon-512.png": "97c8cd04289ce64f", "icons/maskable-512.png": "5d5f2eb70134be85", "icons/apple-180.png": "f19dd37b6e37525f", "icons/favicon.png": "3e8b075f9f469514", "vendor/brython/brython.min.js": "b88fda42d3a33917", "vendor/brython/brython_stdlib.js": "6bb5a956509f16f6"};
+const FILES = {"./": "has:content=\"7d85ac9a68\"", "manifest.webmanifest": "7840b88aa3a813c3", "icons/icon-192.png": "52686e1ea54d0472", "icons/icon-512.png": "97c8cd04289ce64f", "icons/maskable-512.png": "5d5f2eb70134be85", "icons/apple-180.png": "f19dd37b6e37525f", "icons/favicon.png": "3e8b075f9f469514", "vendor/brython/brython.min.js": "b88fda42d3a33917", "vendor/brython/brython_stdlib.js": "6bb5a956509f16f6"};
 const TRIES = 6, PAUSE = 1500;
 async function right(res, want){
   if (want.startsWith('has:')) return (await res.clone().text()).includes(want.slice(4));
