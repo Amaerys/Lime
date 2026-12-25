@@ -763,6 +763,19 @@ details.sub>summary{line-height:44px}
 @media (max-width:520px){.cheat th,.cheat td{display:block;width:auto;padding:4px 0}.cheat tr{display:block;padding:6px 0}.cheat tr+tr{border-top:1px dashed color-mix(in srgb,var(--line) 35%,transparent)}.cheat tr+tr th,.cheat tr+tr td{border-top:0}}
 details.cheatcard>summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 details.cheatcard[open]>summary{margin-bottom:8px}
+/* ───── the tablet (25/12/2026: a Galaxy Tab S8 Ultra is 1480 x 924 sideways, 924 x 1480 upright, about 735 and 985 in split screen).
+   Everything here is between 900 and 1599 px, so the phone and the monitor keep their own page */
+@media (min-width:900px) and (min-height:600px) and (max-width:1199px),(min-width:970px) and (max-width:1199px){   /* upright (a phone turned sideways is about 915 x 412 and keeps its page): the menu is a slim column of pictures with their names */
+  .app{grid-template-columns:92px minmax(0,1fr);column-gap:18px;--readw:none}
+  .nav{padding:6px} .nav a{flex-direction:column;justify-content:center;gap:6px;min-height:64px;padding:8px 2px} .nav a svg{width:26px;height:26px}
+  .nav .badge{position:absolute;margin:0;top:2px;right:4px} .nav a[aria-current="page"]::before{position:absolute;margin:0;top:4px;right:4px}
+}
+@media (min-width:1300px) and (max-width:1599px){   /* sideways: two columns, as on the monitor */
+  #view>.v-home,#view>.v-district,#view>.v-me{max-width:none}
+  .v-home.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:22px;align-items:start}
+  .v-district.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:22px;align-items:start} .v-district.cols2>.lay-top{grid-column:1 / -1}
+  .v-me{columns:2;column-gap:22px} .v-me>*{break-inside:avoid} .v-me>:first-child{column-span:all}
+}
 </style>
 
 <div class="app" id="app">
@@ -782,7 +795,7 @@ details.cheatcard[open]>summary{margin-bottom:8px}
 'use strict';
 var CONTENT = /*__CONTENT__*/null;
 var RUNNER_SRC = /*__RUNNER__*/null;
-var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.5.0'};
+var APP = {id:'lime', title:'Lime', icon:'🍋‍🟩', color:'#8BD122', version:'3.6.0'};
 var BRYTHON_BASE = window.__LIME_BRYTHON_BASE || 'https://cdn.jsdelivr.net/npm/brython@3.14.3/';
 
 /* ================= helpers ================= */
